@@ -1,0 +1,10 @@
+# OS & editor files
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Keep local secrets, env files, and SQL scripts containing PINs out of Git
+.env
+.env.*
+*.sql
+*.bak

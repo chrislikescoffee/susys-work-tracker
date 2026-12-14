@@ -1,0 +1,2024 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+    <meta name="theme-color" content="#16a34a" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <meta name="apple-mobile-web-app-title" content="Work Tracker" />
+    <title>Work Tracker</title>
+    <link rel="manifest" href="manifest.json" />
+    <link rel="icon" type="image/svg+xml" href="icons/favicon.svg" />
+    <link rel="apple-touch-icon" sizes="180x180" href="icons/icon-180.png" />
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <style>
+        :root {
+            --primary: #2563eb;
+            --primary-dark: #1d4ed8;
+            --bg: #f8fafc;
+            --card: #ffffff;
+            --text: #0f172a;
+            --muted: #64748b;
+            --border: #e2e8f0;
+            --danger: #dc2626;
+            --success: #16a34a;
+            --warning: #d97706;
+        }
+
+        * {
+            box-sizing: border-box;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+        }
+
+        body {
+            margin: 0;
+            background: var(--bg);
+            color: var(--text);
+            padding-bottom: 40px;
+        }
+
+        header {
+            background: var(--card);
+            border-bottom: 1px solid var(--border);
+            padding: 14px 20px;
+            position: sticky;
+            top: 0;
+            z-index: 10;
+        }
+
+        .header-top {
+            max-width: 860px;
+            margin: 0 auto;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 10px;
+        }
+
+        header h1 {
+            margin: 0;
+            font-size: 1.2rem;
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .app-mark {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 28px;
+            height: 28px;
+            border-radius: 8px;
+            background: linear-gradient(135deg, #f0fdf4, #dcfce7);
+            border: 1px solid #bbf7d0;
+            color: #16a34a;
+            font-weight: 800;
+            font-size: 1.05rem;
+            flex-shrink: 0;
+        }
+
+        .sync-badge {
+            font-size: 0.78rem;
+            font-weight: 600;
+            padding: 4px 10px;
+            border-radius: 999px;
+            background: #dcfce7;
+            color: #166534;
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+        }
+
+        .sync-badge.syncing {
+            background: #fef3c7;
+            color: #92400e;
+        }
+
+        .sync-badge.error {
+            background: #fee2e2;
+            color: #991b1b;
+        }
+
+        nav {
+            max-width: 860px;
+            margin: 12px auto 0;
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 8px;
+        }
+
+        nav button {
+            padding: 12px 8px;
+            border: 1px solid var(--border);
+            background: var(--bg);
+            color: var(--text);
+            font-weight: 600;
+            font-size: 0.95rem;
+            border-radius: 10px;
+            cursor: pointer;
+        }
+
+        nav button.active {
+            background: var(--primary);
+            color: #fff;
+            border-color: var(--primary);
+        }
+
+        main {
+            max-width: 860px;
+            margin: 18px auto;
+            padding: 0 16px;
+        }
+
+        .tab {
+            display: none;
+        }
+
+        .tab.active {
+            display: block;
+        }
+
+        .card {
+            background: var(--card);
+            border: 1px solid var(--border);
+            border-radius: 14px;
+            padding: 18px;
+            margin-bottom: 16px;
+            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.03);
+        }
+
+        .card h2 {
+            margin-top: 0;
+            font-size: 1.1rem;
+        }
+
+        label {
+            display: block;
+            font-weight: 600;
+            font-size: 0.9rem;
+            margin-bottom: 6px;
+            margin-top: 12px;
+        }
+
+        input,
+        select,
+        textarea {
+            width: 100%;
+            padding: 12px;
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            font-size: 1rem;
+            background: #fff;
+        }
+
+        .row-2 {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 12px;
+        }
+
+        .row-3 {
+            display: grid;
+            grid-template-columns: 1fr 1fr 1fr;
+            gap: 10px;
+        }
+
+        .row-4 {
+            display: grid;
+            grid-template-columns: 1fr 1fr 1fr auto;
+            gap: 10px;
+            align-items: end;
+        }
+
+        .field-hint {
+            font-size: 0.84rem;
+            color: var(--muted);
+            margin-top: 5px;
+        }
+
+        .tfoot-subtotal th {
+            font-weight: 600;
+            color: var(--muted);
+            background: #f8fafc;
+        }
+
+        .btn {
+            display: inline-block;
+            padding: 13px 18px;
+            border-radius: 10px;
+            border: none;
+            font-weight: 600;
+            font-size: 1rem;
+            cursor: pointer;
+            text-align: center;
+        }
+
+        .btn:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+        }
+
+        .btn-primary {
+            background: var(--primary);
+            color: #fff;
+            width: 100%;
+            margin-top: 16px;
+        }
+
+        .btn-primary:hover:not(:disabled) {
+            background: var(--primary-dark);
+        }
+
+        .btn-secondary {
+            background: #e2e8f0;
+            color: var(--text);
+        }
+
+        .btn-danger {
+            background: #fee2e2;
+            color: var(--danger);
+            padding: 8px 12px;
+            font-size: 0.85rem;
+        }
+
+        .btn-sm {
+            padding: 8px 12px;
+            font-size: 0.85rem;
+        }
+
+        .alert {
+            padding: 12px 14px;
+            border-radius: 10px;
+            margin-top: 12px;
+            font-weight: 500;
+            font-size: 0.92rem;
+        }
+
+        .alert-error {
+            background: #fee2e2;
+            color: #991b1b;
+            border: 1px solid #fca5a5;
+        }
+
+        .alert-success {
+            background: #dcfce7;
+            color: #166534;
+            border: 1px solid #86efac;
+        }
+
+        .item-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            padding: 12px 0;
+            border-bottom: 1px solid var(--border);
+            gap: 10px;
+        }
+
+        .item-row:last-child {
+            border-bottom: none;
+        }
+
+        .item-row.editing-active {
+            background: #eff6ff;
+            border-radius: 10px;
+            padding: 12px 10px;
+            margin: 4px -10px;
+            border-bottom-color: transparent;
+        }
+
+        .item-actions {
+            display: flex;
+            gap: 6px;
+            flex-shrink: 0;
+            flex-wrap: wrap;
+            justify-content: flex-end;
+        }
+
+        .timeline-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: baseline;
+            flex-wrap: wrap;
+            gap: 8px;
+            margin-bottom: 10px;
+        }
+
+        .timeline-header h2 {
+            margin: 0;
+        }
+
+        .timeline-count {
+            font-size: 0.85rem;
+            color: var(--muted);
+        }
+
+        .timeline-filters {
+            display: grid;
+            grid-template-columns: 1fr 1fr auto;
+            gap: 8px;
+            align-items: end;
+            padding: 10px;
+            background: #f8fafc;
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            margin-bottom: 10px;
+        }
+
+        .timeline-filters label {
+            margin-top: 0;
+            font-size: 0.8rem;
+            color: var(--muted);
+        }
+
+        .timeline-filters select,
+        .timeline-filters input {
+            padding: 9px 10px;
+            font-size: 0.92rem;
+        }
+
+        .edit-mode-hint {
+            background: #eff6ff;
+            border: 1px solid #bfdbfe;
+            color: #1e40af;
+            border-radius: 10px;
+            padding: 10px 12px;
+            font-size: 0.9rem;
+            margin-bottom: 8px;
+            display: none;
+        }
+
+        .table-wrap {
+            width: 100%;
+            overflow-x: auto;
+            -webkit-overflow-scrolling: touch;
+        }
+
+        .report-actions {
+            display: flex;
+            gap: 8px;
+            flex-wrap: wrap;
+            align-items: center;
+        }
+
+        .badge {
+            display: inline-block;
+            padding: 3px 8px;
+            border-radius: 999px;
+            font-size: 0.75rem;
+            font-weight: 700;
+        }
+
+        .badge-active {
+            background: #dcfce7;
+            color: #166534;
+        }
+
+        .badge-inactive {
+            background: #f1f5f9;
+            color: #475569;
+        }
+
+        .rule-box {
+            background: #f8fafc;
+            border: 1px solid var(--border);
+            padding: 10px;
+            border-radius: 10px;
+            margin-top: 8px;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 14px;
+            font-size: 0.9rem;
+        }
+
+        th,
+        td {
+            text-align: left;
+            padding: 10px 8px;
+            border-bottom: 1px solid var(--border);
+        }
+
+        th {
+            background: #f1f5f9;
+            font-weight: 700;
+        }
+
+        .text-right {
+            text-align: right;
+        }
+
+        .header-top {
+            flex-wrap: wrap;
+        }
+
+        .pin-overlay {
+            position: fixed;
+            inset: 0;
+            background: rgba(15, 23, 42, 0.72);
+            backdrop-filter: blur(4px);
+            display: none;
+            align-items: center;
+            justify-content: center;
+            padding: 16px;
+            z-index: 100;
+        }
+
+        .pin-overlay.open {
+            display: flex;
+        }
+
+        .pin-card {
+            background: var(--card);
+            border: 1px solid var(--border);
+            border-radius: 16px;
+            padding: 24px 20px;
+            width: 100%;
+            max-width: 420px;
+            box-shadow: 0 20px 40px rgba(15, 23, 42, 0.25);
+        }
+
+        .pin-card h2 {
+            margin: 0 0 6px;
+            font-size: 1.25rem;
+        }
+
+        .pin-card p {
+            margin: 0 0 14px;
+            color: var(--muted);
+            font-size: 0.94rem;
+            line-height: 1.45;
+        }
+
+        .pin-input-wrap {
+            display: flex;
+            gap: 8px;
+            align-items: stretch;
+        }
+
+        .pin-input-wrap input {
+            flex: 1;
+        }
+
+        .pin-actions {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            margin-top: 16px;
+        }
+
+        .pin-actions .btn-primary {
+            margin-top: 0;
+        }
+
+        .pin-secondary-row {
+            display: flex;
+            gap: 8px;
+        }
+
+        .pin-secondary-row .btn {
+            flex: 1;
+        }
+
+        @media (max-width: 600px) {
+
+            .row-2,
+            .row-3,
+            .row-4,
+            .timeline-filters {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        @media print {
+
+            header,
+            nav,
+            .no-print {
+                display: none !important;
+            }
+
+            body {
+                background: #fff;
+                padding: 0;
+            }
+
+            main {
+                max-width: 100%;
+                margin: 0;
+                padding: 0;
+            }
+
+            .card {
+                border: none;
+                box-shadow: none;
+                padding: 0;
+            }
+
+            .table-wrap {
+                overflow: visible;
+            }
+        }
+    </style>
+</head>
+
+<body>
+
+    <header class="no-print">
+        <div class="header-top">
+            <h1><span class="app-mark" aria-hidden="true">$</span>Work &amp; Invoice Tracker</h1>
+            <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+                <span id="sync-status" class="sync-badge syncing">Connecting...</span>
+                <button class="btn btn-secondary btn-sm" onclick="refreshFromCloud()"
+                    title="Sync latest data">Refresh</button>
+                <button class="btn btn-secondary btn-sm" onclick="openPinModal(true)"
+                    title="Manage workspace access PIN">PIN</button>
+            </div>
+        </div>
+        <nav>
+            <button id="nav-log" class="active" onclick="switchTab('log')">1. Log Time</button>
+            <button id="nav-clients" onclick="switchTab('clients')">2. Clients</button>
+            <button id="nav-reports" onclick="switchTab('reports')">3. Reports</button>
+        </nav>
+    </header>
+
+    <main>
+        <!-- TAB 1: LOG TIME -->
+        <section id="tab-log" class="tab active">
+            <div class="card">
+                <h2 id="log-form-title">Log Work Hours</h2>
+                <input type="hidden" id="edit-log-id" />
+                <div id="log-edit-hint" class="edit-mode-hint">Editing an existing entry. Make your changes below and tap <strong>Update Time Entry</strong>, or tap <strong>Cancel Edit</strong>.</div>
+                <div id="log-feedback"></div>
+
+                <label for="log-client" id="log-client-label">Client (Active Only)</label>
+                <select id="log-client" onchange="updateLogKmHint()"></select>
+
+                <label for="log-date">Date (Melbourne Time)</label>
+                <input type="date" id="log-date" />
+
+                <div class="row-2">
+                    <div>
+                        <label for="log-start">Start Time</label>
+                        <input type="time" id="log-start" value="09:00" />
+                    </div>
+                    <div>
+                        <label for="log-end">Finish Time</label>
+                        <input type="time" id="log-end" value="17:00" />
+                    </div>
+                </div>
+
+                <label for="log-kms">Kilometres (Optional, whole numbers)</label>
+                <input type="number" id="log-kms" step="1" min="0" inputmode="numeric" placeholder="0" />
+                <div id="log-km-hint" class="field-hint"></div>
+
+                <label for="log-notes">Work Notes</label>
+                <textarea id="log-notes" rows="2" placeholder="Describe tasks completed..."></textarea>
+
+                <div id="log-form-actions">
+                    <button id="btn-save-log" class="btn btn-primary" onclick="saveTimeLog()">Save Time Entry</button>
+                    <button type="button" id="btn-cancel-log-edit" class="btn btn-secondary"
+                        style="display:none; width:100%; margin-top:10px;" onclick="cancelLogEdit()">Cancel Edit</button>
+                </div>
+            </div>
+
+            <div class="card">
+                <div class="timeline-header">
+                    <h2>Recent Entries</h2>
+                    <span id="timeline-count" class="timeline-count"></span>
+                </div>
+                <div class="timeline-filters">
+                    <div>
+                        <label for="timeline-filter-client">Filter by Client</label>
+                        <select id="timeline-filter-client" onchange="renderTimeline()"></select>
+                    </div>
+                    <div>
+                        <label for="timeline-filter-date">Filter by Date</label>
+                        <input type="date" id="timeline-filter-date" onchange="renderTimeline()" />
+                    </div>
+                    <button type="button" id="btn-clear-timeline-filters" class="btn btn-secondary btn-sm"
+                        style="display:none;" onclick="clearTimelineFilters()">Clear</button>
+                </div>
+                <div id="recent-logs-list"></div>
+                <div id="timeline-toggle-wrap" style="margin-top:12px; display:none;">
+                    <button type="button" id="btn-toggle-all-logs" class="btn btn-secondary" style="width:100%;"
+                        onclick="toggleShowAllLogs()"></button>
+                </div>
+            </div>
+        </section>
+
+        <!-- TAB 2: CLIENTS -->
+        <section id="tab-clients" class="tab">
+            <div class="card">
+                <h2 id="client-form-title">Add / Edit Client</h2>
+                <input type="hidden" id="edit-client-id" />
+                <div id="client-feedback"></div>
+
+                <div class="row-2">
+                    <div>
+                        <label for="c-name">Client Name</label>
+                        <input type="text" id="c-name" placeholder="e.g. Super Chris" />
+                    </div>
+                    <div>
+                        <label for="c-status">Status</label>
+                        <select id="c-status">
+                            <option value="active">Active (Available to log)</option>
+                            <option value="inactive">Inactive (Hidden from log list)</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="row-2">
+                    <div>
+                        <label for="c-rate">Base Hourly Rate ($)</label>
+                        <input type="number" id="c-rate" step="0.01" min="0" placeholder="75.00" />
+                    </div>
+                    <div>
+                        <label for="c-km-rate">Per KM Rate ($) — Optional</label>
+                        <input type="number" id="c-km-rate" step="0.01" min="0" placeholder="e.g. 0.97" />
+                    </div>
+                </div>
+
+                <div class="row-2">
+                    <div>
+                        <label for="c-norm-start">Normal Hours Start</label>
+                        <input type="time" id="c-norm-start" value="09:00" />
+                    </div>
+                    <div>
+                        <label for="c-norm-end">Normal Hours End</label>
+                        <input type="time" id="c-norm-end" value="17:00" />
+                    </div>
+                </div>
+
+                <label>Day-of-Week Penalty Rates</label>
+                <div id="day-rules-container"></div>
+                <button type="button" class="btn btn-secondary btn-sm" style="margin-top:8px;"
+                    onclick="addDayRuleRow()">+ Add Day Penalty (Multiplier or Set Rate)</button>
+
+                <label>Time-of-Day Penalty Rates</label>
+                <div id="time-rules-container"></div>
+                <button type="button" class="btn btn-secondary btn-sm" style="margin-top:8px;"
+                    onclick="addTimeRuleRow()">+ Add Time Penalty (Multiplier or Set Rate)</button>
+
+                <div class="row-2">
+                    <button id="btn-save-client" class="btn btn-primary" onclick="saveClient()">Save Client</button>
+                    <button type="button" class="btn btn-secondary" style="margin-top:16px;"
+                        onclick="resetClientForm()">Clear / New</button>
+                </div>
+            </div>
+
+            <div class="card">
+                <h2>Configured Clients</h2>
+                <div id="clients-list"></div>
+            </div>
+
+            <div class="card">
+                <h2>Data Backup</h2>
+                <p style="color:var(--muted); font-size:0.9rem; margin-top:0;">Your data is automatically saved to your
+                    cloud database. You can also download a local copy anytime.</p>
+                <button class="btn btn-secondary btn-sm" onclick="exportBackup()">Download JSON Backup</button>
+            </div>
+        </section>
+
+        <!-- TAB 3: REPORTS -->
+        <section id="tab-reports" class="tab">
+            <div class="card no-print">
+                <h2>Generate Client Report / Invoice</h2>
+                <label for="rep-client">Select Client</label>
+                <select id="rep-client"></select>
+
+                <div class="row-2">
+                    <div>
+                        <label for="rep-start">From Date</label>
+                        <input type="date" id="rep-start" />
+                    </div>
+                    <div>
+                        <label for="rep-end">To Date</label>
+                        <input type="date" id="rep-end" />
+                    </div>
+                </div>
+
+                <button class="btn btn-primary" onclick="generateReport()">Build Report</button>
+            </div>
+
+            <div id="report-output" class="card" style="display:none;"></div>
+        </section>
+    </main>
+
+    <!-- WORKSPACE ACCESS PIN OVERLAY -->
+    <div id="pin-overlay" class="pin-overlay no-print" role="dialog" aria-modal="true" aria-labelledby="pin-modal-title">
+        <div class="pin-card">
+            <h2 id="pin-modal-title">Enter Access PIN</h2>
+            <p id="pin-modal-desc">Enter your workspace PIN to connect to your cloud data. This device will remember it automatically.</p>
+            <div id="pin-feedback"></div>
+            <form id="pin-form" onsubmit="submitWorkspacePin(event)">
+                <label for="pin-input">Access PIN</label>
+                <div class="pin-input-wrap">
+                    <input type="password" id="pin-input" autocomplete="off" autocapitalize="off" spellcheck="false"
+                        placeholder="Enter workspace PIN" />
+                    <button type="button" id="btn-toggle-pin" class="btn btn-secondary btn-sm"
+                        onclick="togglePinVisibility()">Show</button>
+                </div>
+                <div class="pin-actions">
+                    <button type="submit" id="btn-unlock-pin" class="btn btn-primary">Unlock &amp; Connect</button>
+                    <div id="pin-manage-actions" class="pin-secondary-row" style="display:none;">
+                        <button type="button" class="btn btn-secondary btn-sm" onclick="closePinModal()">Cancel</button>
+                        <button type="button" class="btn btn-danger btn-sm" onclick="forgetWorkspacePin()">Forget PIN</button>
+                    </div>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script>
+        // =========================================================================
+        // 1. SUPABASE CREDENTIALS (Use ONLY the public Publishable / Anon key!)
+        // =========================================================================
+        const SUPABASE_CONFIG = {
+            url: "https://zpjgsjzgopobjwqxnkqk.supabase.co",
+            anonKey: "sb_publishable_qTk2oOGxdZomCs-Q8Ljx1Q_Sxvoe9vV" // Public publishable key (safe in browser with RLS)
+        };
+
+        const CACHE_KEY = "work_tracker_cache_v2";
+        const PIN_KEY = "work_tracker_workspace_pin_v1";
+        const APP_TIMEZONE = "Australia/Melbourne";
+        const DEFAULT_TIMELINE_LIMIT = 15;
+        let state = { clients: [], logs: [] };
+        let db = null;
+        let showAllTimelineLogs = false;
+        let editingLogClientId = null;
+        let lastReportData = null;
+
+        function escapeHtml(value) {
+            return String(value ?? "")
+                .replace(/&/g, "&amp;")
+                .replace(/</g, "&lt;")
+                .replace(/>/g, "&gt;")
+                .replace(/"/g, "&quot;")
+                .replace(/'/g, "&#39;");
+        }
+
+        function getSavedPin() {
+            try { return (localStorage.getItem(PIN_KEY) || "").trim(); } catch (e) { return ""; }
+        }
+
+        function savePin(pin) {
+            try { localStorage.setItem(PIN_KEY, pin); } catch (e) { }
+        }
+
+        function clearSavedPin() {
+            try { localStorage.removeItem(PIN_KEY); } catch (e) { }
+        }
+
+        function clearLocalCache() {
+            try { localStorage.removeItem(CACHE_KEY); } catch (e) { }
+        }
+
+        function isAuthOrRlsError(error) {
+            if (!error) return false;
+            const msg = String(error.message || "").toLowerCase();
+            return error.code === "42501"
+                || error.status === 401
+                || error.status === 403
+                || msg.includes("row-level security")
+                || msg.includes("permission denied");
+        }
+
+        function createSupabaseClientForPin(pin) {
+            const cleanUrl = (SUPABASE_CONFIG.url || "").trim().replace(/\/rest\/v1\/?$/i, "").replace(/\/+$/, "");
+            const key = (SUPABASE_CONFIG.anonKey || "").trim();
+
+            if (!cleanUrl.startsWith("http") || !key || key.startsWith("PASTE_")) {
+                setSyncStatus("Setup Required", "error");
+                return null;
+            }
+            if (key.startsWith("sb_secret_")) {
+                console.error("Refusing to initialize Supabase with a secret key in browser code. Use the publishable/anon key instead.");
+                setSyncStatus("Invalid Key (Use Publishable)", "error");
+                return null;
+            }
+            if (!pin) {
+                setSyncStatus("PIN Required", "syncing");
+                return null;
+            }
+            return window.supabase.createClient(cleanUrl, key, {
+                global: {
+                    headers: { "x-workspace-key": pin }
+                }
+            });
+        }
+
+        // Initialize Supabase Client with custom workspace header
+        function initSupabase(pin) {
+            const client = createSupabaseClientForPin((pin || "").trim());
+            if (!client) return false;
+            db = client;
+            return true;
+        }
+
+        function openPinModal(allowManage = false, message = "") {
+            const overlay = document.getElementById("pin-overlay");
+            const input = document.getElementById("pin-input");
+            const feedback = document.getElementById("pin-feedback");
+            const manageRow = document.getElementById("pin-manage-actions");
+            const title = document.getElementById("pin-modal-title");
+            const desc = document.getElementById("pin-modal-desc");
+
+            title.textContent = allowManage ? "Change Access PIN" : "Enter Access PIN";
+            desc.textContent = allowManage
+                ? "Enter a new workspace PIN or forget the saved PIN on this device."
+                : "Enter your workspace PIN to connect to your cloud data. This device will remember it automatically.";
+
+            input.value = "";
+            input.type = "password";
+            document.getElementById("btn-toggle-pin").textContent = "Show";
+            feedback.innerHTML = message ? `<div class="alert alert-error">${escapeHtml(message)}</div>` : "";
+            manageRow.style.display = allowManage && getSavedPin() ? "flex" : "none";
+
+            overlay.classList.add("open");
+            setTimeout(() => input.focus(), 50);
+        }
+
+        function closePinModal() {
+            if (!getSavedPin() || !db) return;
+            document.getElementById("pin-overlay").classList.remove("open");
+        }
+
+        function togglePinVisibility() {
+            const input = document.getElementById("pin-input");
+            const btn = document.getElementById("btn-toggle-pin");
+            const show = input.type === "password";
+            input.type = show ? "text" : "password";
+            btn.textContent = show ? "Hide" : "Show";
+            input.focus();
+        }
+
+        async function submitWorkspacePin(event) {
+            event.preventDefault();
+            const input = document.getElementById("pin-input");
+            const feedback = document.getElementById("pin-feedback");
+            const btn = document.getElementById("btn-unlock-pin");
+            const enteredPin = input.value.trim();
+
+            feedback.innerHTML = "";
+            if (!enteredPin) {
+                feedback.innerHTML = `<div class="alert alert-error">Please enter your Access PIN.</div>`;
+                input.focus();
+                return;
+            }
+
+            const prevDb = db;
+            const nextDb = createSupabaseClientForPin(enteredPin);
+            if (!nextDb) {
+                feedback.innerHTML = `<div class="alert alert-error">App configuration is incomplete. Please contact support.</div>`;
+                return;
+            }
+
+            btn.disabled = true;
+            btn.textContent = "Connecting...";
+            db = nextDb;
+
+            const result = await refreshFromCloud();
+
+            btn.disabled = false;
+            btn.textContent = "Unlock & Connect";
+
+            if (!result.ok) {
+                db = prevDb;
+                if (isAuthOrRlsError(result.error)) {
+                    feedback.innerHTML = `<div class="alert alert-error">That Access PIN was not accepted. Please try again.</div>`;
+                } else {
+                    feedback.innerHTML = `<div class="alert alert-error">Could not reach the cloud database. Please check your internet connection and try again.</div>`;
+                }
+                input.focus();
+                return;
+            }
+
+            savePin(enteredPin);
+            document.getElementById("pin-overlay").classList.remove("open");
+        }
+
+        function forgetWorkspacePin() {
+            if (!confirm("Forget the saved Access PIN on this device? You will need to enter it again to access your data.")) return;
+            clearSavedPin();
+            clearLocalCache();
+            db = null;
+            state = { clients: [], logs: [] };
+            renderAll();
+            setSyncStatus("PIN Required", "syncing");
+            openPinModal(false);
+        }
+
+        function setSyncStatus(text, type) {
+            const el = document.getElementById("sync-status");
+            el.textContent = text;
+            el.className = "sync-badge " + (type || "");
+        }
+
+        function saveLocalCache() {
+            try { localStorage.setItem(CACHE_KEY, JSON.stringify(state)); } catch (e) { }
+        }
+
+        function loadLocalCache() {
+            try {
+                const raw = localStorage.getItem(CACHE_KEY);
+                if (raw) state = JSON.parse(raw);
+            } catch (e) { }
+        }
+
+        // Fetch latest data from Supabase
+        async function refreshFromCloud() {
+            if (!db) {
+                openPinModal(false);
+                return { ok: false };
+            }
+            setSyncStatus("Syncing...", "syncing");
+
+            try {
+                const [clientsRes, logsRes] = await Promise.all([
+                    db.from("clients").select("*").order("name", { ascending: true }),
+                    db.from("time_logs").select("*").order("work_date", { ascending: false }).order("start_time", { ascending: false })
+                ]);
+
+                const err = clientsRes.error || logsRes.error;
+                if (err) {
+                    console.error(err);
+                    setSyncStatus(isAuthOrRlsError(err) ? "PIN Rejected" : "Offline / Sync Error", "error");
+                    return { ok: false, error: err };
+                }
+
+                state.clients = (clientsRes.data || []).map(c => ({
+                    id: c.id,
+                    name: c.name,
+                    active: c.active,
+                    baseRate: Number(c.base_rate),
+                    kmRate: Number(c.km_rate) || 0,
+                    normalStart: c.normal_start,
+                    normalEnd: c.normal_end,
+                    dayRules: c.day_rules || [],
+                    timeRules: c.time_rules || []
+                }));
+
+                state.logs = (logsRes.data || []).map(l => ({
+                    id: l.id,
+                    clientId: l.client_id,
+                    date: l.work_date,
+                    start: l.start_time,
+                    end: l.end_time,
+                    kms: Math.max(0, Math.round(Number(l.kms) || 0)),
+                    notes: l.notes || ""
+                }));
+
+                saveLocalCache();
+                renderAll();
+                setSyncStatus("Cloud Synced", "");
+                return { ok: true };
+            } catch (err) {
+                console.error(err);
+                setSyncStatus("Offline / Sync Error", "error");
+                return { ok: false, error: err };
+            }
+        }
+
+        // --- NAVIGATION ---
+        function switchTab(tabName) {
+            document.querySelectorAll(".tab").forEach(t => t.classList.remove("active"));
+            document.querySelectorAll("nav button").forEach(b => b.classList.remove("active"));
+            document.getElementById("tab-" + tabName).classList.add("active");
+            document.getElementById("nav-" + tabName).classList.add("active");
+            renderAll();
+        }
+
+        // --- TIME UTILITIES (Australia/Melbourne) ---
+        function getMelbourneTodayISO(dateObj = new Date()) {
+            const parts = new Intl.DateTimeFormat("en-AU", {
+                timeZone: APP_TIMEZONE,
+                year: "numeric",
+                month: "2-digit",
+                day: "2-digit"
+            }).formatToParts(dateObj);
+            const map = {};
+            parts.forEach(p => { map[p.type] = p.value; });
+            return `${map.year}-${map.month}-${map.day}`;
+        }
+
+        function getDayOfWeekFromISO(iso) {
+            const [y, m, d] = iso.split("-").map(Number);
+            return new Date(Date.UTC(y, m - 1, d)).getUTCDay();
+        }
+
+        function timeToMins(t) {
+            const [h, m] = t.split(":").map(Number);
+            return h * 60 + m;
+        }
+
+        function minsToHours(m) {
+            return (m / 60).toFixed(2);
+        }
+
+        function formatDateDisplay(iso) {
+            if (!iso) return "";
+            const [y, m, d] = iso.split("-");
+            const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+            return `${Number(d)} ${months[Number(m) - 1]} ${y}`;
+        }
+
+        // --- CLIENT CONFIGURATION ---
+        const DAY_NAMES = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+
+        function normalizePenaltyRule(rule) {
+            if (!rule) return { type: "mult", value: 1 };
+            if (rule.type === "rate") {
+                return { type: "rate", value: Number(rule.value) };
+            }
+            if (rule.type === "mult") {
+                return { type: "mult", value: Number(rule.value) };
+            }
+            return { type: "mult", value: Number(rule.mult) };
+        }
+
+        function onRuleTypeChange(selectEl) {
+            const box = selectEl.closest(".rule-box");
+            if (!box) return;
+            const isRate = selectEl.value === "rate";
+            const valInput = box.querySelector(".rule-val");
+            const valLabel = box.querySelector(".rule-val-label");
+            if (valLabel) valLabel.textContent = isRate ? "Set Rate ($/hr)" : "Multiplier (x)";
+            if (valInput) {
+                valInput.step = isRate ? "0.01" : "0.05";
+                valInput.min = "0.01";
+                valInput.placeholder = isRate ? "e.g. 95.00" : "e.g. 1.5";
+            }
+        }
+
+        function addDayRuleRow(day = "6", value = "1.5", type = "mult") {
+            const isRate = type === "rate";
+            const div = document.createElement("div");
+            div.className = "rule-box row-4 day-rule-row";
+            div.innerHTML = `
+      <div>
+        <small>Day</small>
+        <select class="dr-day">
+          <option value="0" ${day == "0" ? "selected" : ""}>Sunday</option>
+          <option value="1" ${day == "1" ? "selected" : ""}>Monday</option>
+          <option value="2" ${day == "2" ? "selected" : ""}>Tuesday</option>
+          <option value="3" ${day == "3" ? "selected" : ""}>Wednesday</option>
+          <option value="4" ${day == "4" ? "selected" : ""}>Thursday</option>
+          <option value="5" ${day == "5" ? "selected" : ""}>Friday</option>
+          <option value="6" ${day == "6" ? "selected" : ""}>Saturday</option>
+        </select>
+      </div>
+      <div>
+        <small>Rate Type</small>
+        <select class="dr-type" onchange="onRuleTypeChange(this)">
+          <option value="mult" ${!isRate ? "selected" : ""}>Multiplier (x)</option>
+          <option value="rate" ${isRate ? "selected" : ""}>Set Rate ($/hr)</option>
+        </select>
+      </div>
+      <div>
+        <small class="rule-val-label">${isRate ? "Set Rate ($/hr)" : "Multiplier (x)"}</small>
+        <input type="number" class="dr-val rule-val" step="${isRate ? "0.01" : "0.05"}" min="0.01" value="${escapeHtml(value)}" placeholder="${isRate ? "e.g. 95.00" : "e.g. 1.5"}" />
+      </div>
+      <button type="button" class="btn btn-danger" onclick="this.parentElement.remove()">Remove</button>
+    `;
+            document.getElementById("day-rules-container").appendChild(div);
+        }
+
+        function addTimeRuleRow(start = "17:00", end = "19:00", value = "1.25", type = "mult") {
+            const isRate = type === "rate";
+            const div = document.createElement("div");
+            div.className = "rule-box time-rule-row";
+            div.innerHTML = `
+      <div class="row-4">
+        <div><small>From</small><input type="time" class="tr-start" value="${escapeHtml(start)}" /></div>
+        <div><small>To</small><input type="time" class="tr-end" value="${escapeHtml(end)}" /></div>
+        <div>
+          <small>Rate Type</small>
+          <select class="tr-type" onchange="onRuleTypeChange(this)">
+            <option value="mult" ${!isRate ? "selected" : ""}>Multiplier (x)</option>
+            <option value="rate" ${isRate ? "selected" : ""}>Set Rate ($/hr)</option>
+          </select>
+        </div>
+        <div>
+          <small class="rule-val-label">${isRate ? "Set Rate ($/hr)" : "Multiplier (x)"}</small>
+          <input type="number" class="tr-val rule-val" step="${isRate ? "0.01" : "0.05"}" min="0.01" value="${escapeHtml(value)}" placeholder="${isRate ? "e.g. 95.00" : "e.g. 1.25"}" />
+        </div>
+      </div>
+      <button type="button" class="btn btn-danger" style="margin-top:8px;" onclick="this.parentElement.remove()">Remove Bracket</button>
+    `;
+            document.getElementById("time-rules-container").appendChild(div);
+        }
+
+        function validateClientRules(dayRules, timeRules) {
+            const seenDays = new Set();
+            for (const rule of dayRules) {
+                const day = Number(rule.day);
+                const val = Number(rule.value);
+                if (!Number.isFinite(val) || val <= 0) {
+                    return {
+                        ok: false,
+                        message: `Please enter a valid positive ${rule.type === "rate" ? "hourly rate" : "multiplier"} for ${DAY_NAMES[day] || "each day rule"}.`
+                    };
+                }
+                if (seenDays.has(day)) {
+                    const dayName = DAY_NAMES[day] || "this day";
+                    return {
+                        ok: false,
+                        message: `Conflicting rule: ${dayName} already has a Day-of-Week penalty rule. Please modify or remove the conflicting ${dayName} rule before saving.`
+                    };
+                }
+                seenDays.add(day);
+            }
+
+            const parsedTimeRules = [];
+            for (const rule of timeRules) {
+                if (!rule.start || !rule.end || timeToMins(rule.end) <= timeToMins(rule.start)) {
+                    return {
+                        ok: false,
+                        message: "Each Time-of-Day penalty bracket must have a 'To' time after its 'From' time."
+                    };
+                }
+                const val = Number(rule.value);
+                if (!Number.isFinite(val) || val <= 0) {
+                    return {
+                        ok: false,
+                        message: `Please enter a valid positive ${rule.type === "rate" ? "hourly rate" : "multiplier"} for the ${rule.start}–${rule.end} bracket.`
+                    };
+                }
+                const startMins = timeToMins(rule.start);
+                const endMins = timeToMins(rule.end);
+                for (const existing of parsedTimeRules) {
+                    if (startMins < existing.endMins && endMins > existing.startMins) {
+                        return {
+                            ok: false,
+                            message: `Conflicting rule: Time bracket ${rule.start}–${rule.end} overlaps with ${existing.start}–${existing.end}. Please modify or remove one of the overlapping rules before saving.`
+                        };
+                    }
+                }
+                parsedTimeRules.push({ start: rule.start, end: rule.end, startMins, endMins });
+            }
+
+            return { ok: true };
+        }
+
+        function parseWholeKms(rawValue) {
+            const trimmed = String(rawValue ?? "").trim();
+            if (!trimmed) return { ok: true, value: 0 };
+            if (!/^\d+$/.test(trimmed)) {
+                return { ok: false, message: "Kilometres must be a whole number (for example 12), or left blank." };
+            }
+            return { ok: true, value: parseInt(trimmed, 10) };
+        }
+
+        function updateLogKmHint() {
+            const hintEl = document.getElementById("log-km-hint");
+            if (!hintEl) return;
+            const clientId = document.getElementById("log-client").value;
+            const client = state.clients.find(c => c.id === clientId);
+            if (!client) {
+                hintEl.textContent = "";
+                return;
+            }
+            if (client.kmRate > 0) {
+                hintEl.textContent = `Billed at $${client.kmRate.toFixed(2)}/km (flat rate)`;
+            } else {
+                hintEl.textContent = "No KM rate set for this client ($0.00 billed)";
+            }
+        }
+
+        async function saveClient() {
+            const feedback = document.getElementById("client-feedback");
+            feedback.innerHTML = "";
+
+            const name = document.getElementById("c-name").value.trim();
+            const rate = parseFloat(document.getElementById("c-rate").value);
+            if (!name || isNaN(rate) || rate < 0) {
+                feedback.innerHTML = `<div class="alert alert-error">Please enter a client name and a valid base hourly rate.</div>`;
+                return;
+            }
+
+            const kmRateRaw = document.getElementById("c-km-rate").value.trim();
+            let kmRate = 0;
+            if (kmRateRaw !== "") {
+                kmRate = parseFloat(kmRateRaw);
+                if (isNaN(kmRate) || kmRate < 0) {
+                    feedback.innerHTML = `<div class="alert alert-error">Per KM Rate must be 0 or higher, or left blank.</div>`;
+                    return;
+                }
+            }
+
+            const dayRules = Array.from(document.querySelectorAll(".day-rule-row")).map(row => ({
+                day: Number(row.querySelector(".dr-day").value),
+                type: row.querySelector(".dr-type").value === "rate" ? "rate" : "mult",
+                value: parseFloat(row.querySelector(".dr-val").value)
+            }));
+
+            const timeRules = Array.from(document.querySelectorAll("#time-rules-container .rule-box")).map(row => ({
+                start: row.querySelector(".tr-start").value,
+                end: row.querySelector(".tr-end").value,
+                type: row.querySelector(".tr-type").value === "rate" ? "rate" : "mult",
+                value: parseFloat(row.querySelector(".tr-val").value)
+            }));
+
+            const ruleCheck = validateClientRules(dayRules, timeRules);
+            if (!ruleCheck.ok) {
+                feedback.innerHTML = `<div class="alert alert-error">${escapeHtml(ruleCheck.message)}</div>`;
+                window.scrollTo({ top: 0, behavior: "smooth" });
+                return;
+            }
+
+            const existingId = document.getElementById("edit-client-id").value;
+            const id = existingId || "c_" + Date.now();
+
+            const payload = {
+                id,
+                name,
+                active: document.getElementById("c-status").value === "active",
+                base_rate: rate,
+                km_rate: kmRate,
+                normal_start: document.getElementById("c-norm-start").value,
+                normal_end: document.getElementById("c-norm-end").value,
+                day_rules: dayRules,
+                time_rules: timeRules
+            };
+
+            if (!db) {
+                openPinModal(false);
+                return;
+            }
+
+            const btn = document.getElementById("btn-save-client");
+            btn.disabled = true;
+            btn.textContent = "Saving to Cloud...";
+            setSyncStatus("Saving...", "syncing");
+
+            const { error } = await db.from("clients").upsert(payload);
+            btn.disabled = false;
+            btn.textContent = "Save Client";
+
+            if (error) {
+                console.error(error);
+                if (isAuthOrRlsError(error)) {
+                    setSyncStatus("PIN Rejected", "error");
+                    openPinModal(true, "Your Access PIN was not accepted by the database. Please re-enter it.");
+                    return;
+                }
+                setSyncStatus("Save Failed", "error");
+                feedback.innerHTML = `<div class="alert alert-error">Could not save client to database. Check your internet connection (and make sure the latest database update has been applied).</div>`;
+                return;
+            }
+
+            resetClientForm();
+            feedback.innerHTML = `<div class="alert alert-success">Client saved to cloud!</div>`;
+            await refreshFromCloud();
+        }
+
+        function editClient(id) {
+            const c = state.clients.find(x => x.id === id);
+            if (!c) return;
+            document.getElementById("client-feedback").innerHTML = "";
+            document.getElementById("edit-client-id").value = c.id;
+            document.getElementById("c-name").value = c.name;
+            document.getElementById("c-status").value = c.active ? "active" : "inactive";
+            document.getElementById("c-rate").value = c.baseRate;
+            document.getElementById("c-km-rate").value = c.kmRate > 0 ? c.kmRate : "";
+            document.getElementById("c-norm-start").value = c.normalStart;
+            document.getElementById("c-norm-end").value = c.normalEnd;
+
+            document.getElementById("day-rules-container").innerHTML = "";
+            (c.dayRules || []).forEach(r => {
+                const norm = normalizePenaltyRule(r);
+                addDayRuleRow(r.day, norm.value, norm.type);
+            });
+
+            document.getElementById("time-rules-container").innerHTML = "";
+            (c.timeRules || []).forEach(r => {
+                const norm = normalizePenaltyRule(r);
+                addTimeRuleRow(r.start, r.end, norm.value, norm.type);
+            });
+
+            window.scrollTo({ top: 0, behavior: "smooth" });
+        }
+
+        async function toggleClientStatus(id) {
+            if (!db) {
+                openPinModal(false);
+                return;
+            }
+            const c = state.clients.find(x => x.id === id);
+            if (!c) return;
+            setSyncStatus("Updating...", "syncing");
+            const { error } = await db.from("clients").update({ active: !c.active }).eq("id", id);
+            if (error) {
+                if (isAuthOrRlsError(error)) {
+                    setSyncStatus("PIN Rejected", "error");
+                    openPinModal(true, "Your Access PIN was not accepted by the database. Please re-enter it.");
+                    return;
+                }
+                setSyncStatus("Update Failed", "error");
+                alert("Failed to update status.");
+                return;
+            }
+            await refreshFromCloud();
+        }
+
+        function resetClientForm() {
+            document.getElementById("client-feedback").innerHTML = "";
+            document.getElementById("edit-client-id").value = "";
+            document.getElementById("c-name").value = "";
+            document.getElementById("c-status").value = "active";
+            document.getElementById("c-rate").value = "";
+            document.getElementById("c-km-rate").value = "";
+            document.getElementById("c-norm-start").value = "09:00";
+            document.getElementById("c-norm-end").value = "17:00";
+            document.getElementById("day-rules-container").innerHTML = "";
+            document.getElementById("time-rules-container").innerHTML = "";
+        }
+
+        // --- TIME LOGGING, EDITING & OVERLAP VALIDATION ---
+        function editTimeLog(id) {
+            const log = state.logs.find(x => x.id === id);
+            if (!log) return;
+
+            document.getElementById("edit-log-id").value = log.id;
+            editingLogClientId = log.clientId;
+            document.getElementById("log-form-title").textContent = "Edit Time Entry";
+            document.getElementById("log-edit-hint").style.display = "block";
+            document.getElementById("btn-save-log").textContent = "Update Time Entry";
+            document.getElementById("btn-cancel-log-edit").style.display = "inline-block";
+            document.getElementById("log-feedback").innerHTML = "";
+
+            const clientObj = state.clients.find(c => c.id === log.clientId);
+            document.getElementById("log-client-label").textContent = (clientObj && !clientObj.active)
+                ? "Client (Inactive client kept for this entry)"
+                : "Client (Active Only)";
+
+            renderLogClientDropdown(log.clientId);
+            document.getElementById("log-date").value = log.date;
+            document.getElementById("log-start").value = log.start;
+            document.getElementById("log-end").value = log.end;
+            document.getElementById("log-kms").value = log.kms > 0 ? log.kms : "";
+            document.getElementById("log-notes").value = log.notes || "";
+
+            renderTimeline();
+            window.scrollTo({ top: 0, behavior: "smooth" });
+        }
+
+        function cancelLogEdit(clearFeedback = true) {
+            document.getElementById("edit-log-id").value = "";
+            editingLogClientId = null;
+            document.getElementById("log-form-title").textContent = "Log Work Hours";
+            document.getElementById("log-edit-hint").style.display = "none";
+            document.getElementById("log-client-label").textContent = "Client (Active Only)";
+            document.getElementById("btn-save-log").textContent = "Save Time Entry";
+            document.getElementById("btn-cancel-log-edit").style.display = "none";
+            document.getElementById("log-date").value = getMelbourneTodayISO();
+            document.getElementById("log-start").value = "09:00";
+            document.getElementById("log-end").value = "17:00";
+            document.getElementById("log-kms").value = "";
+            document.getElementById("log-notes").value = "";
+            if (clearFeedback) {
+                document.getElementById("log-feedback").innerHTML = "";
+            }
+            renderLogClientDropdown();
+            renderTimeline();
+        }
+
+        async function saveTimeLog() {
+            const feedback = document.getElementById("log-feedback");
+            feedback.innerHTML = "";
+
+            const editingId = document.getElementById("edit-log-id").value;
+            const clientId = document.getElementById("log-client").value;
+            const date = document.getElementById("log-date").value;
+            const start = document.getElementById("log-start").value;
+            const end = document.getElementById("log-end").value;
+            const kmCheck = parseWholeKms(document.getElementById("log-kms").value);
+            const notes = document.getElementById("log-notes").value.trim();
+
+            if (!clientId) {
+                feedback.innerHTML = `<div class="alert alert-error">Please add and select an active client first.</div>`;
+                return;
+            }
+            if (!date || !start || !end) {
+                feedback.innerHTML = `<div class="alert alert-error">Please enter a date, start time, and finish time.</div>`;
+                return;
+            }
+            if (!kmCheck.ok) {
+                feedback.innerHTML = `<div class="alert alert-error">${escapeHtml(kmCheck.message)}</div>`;
+                return;
+            }
+            const kms = kmCheck.value;
+
+            const sMins = timeToMins(start);
+            const eMins = timeToMins(end);
+            if (eMins <= sMins) {
+                feedback.innerHTML = `<div class="alert alert-error">Finish time must be after start time.</div>`;
+                return;
+            }
+
+            if (!db) {
+                openPinModal(false);
+                return;
+            }
+
+            // Refresh latest logs before checking overlap so iPhone + Mac never collide
+            const syncRes = await refreshFromCloud();
+            if (!syncRes.ok) {
+                feedback.innerHTML = `<div class="alert alert-error">Could not check for schedule conflicts because the cloud database could not be reached. Please check your internet connection and try again.</div>`;
+                return;
+            }
+
+            const conflict = state.logs.find(log => {
+                if (editingId && log.id === editingId) return false;
+                if (log.date !== date) return false;
+                const ls = timeToMins(log.start);
+                const le = timeToMins(log.end);
+                return sMins < le && eMins > ls;
+            });
+
+            if (conflict) {
+                const cName = (state.clients.find(c => c.id === conflict.clientId) || {}).name || "another client";
+                feedback.innerHTML = `<div class="alert alert-error">Time conflict: ${escapeHtml(cName)} is already booked from ${escapeHtml(conflict.start)} to ${escapeHtml(conflict.end)} on ${escapeHtml(formatDateDisplay(date))}.</div>`;
+                return;
+            }
+
+            const btn = document.getElementById("btn-save-log");
+            btn.disabled = true;
+            btn.textContent = editingId ? "Updating in Cloud..." : "Saving to Cloud...";
+            setSyncStatus("Saving...", "syncing");
+
+            const record = {
+                client_id: clientId,
+                work_date: date,
+                start_time: start,
+                end_time: end,
+                kms,
+                notes
+            };
+
+            const { error } = editingId
+                ? await db.from("time_logs").update(record).eq("id", editingId)
+                : await db.from("time_logs").insert({ id: "l_" + Date.now(), ...record });
+
+            btn.disabled = false;
+            btn.textContent = editingId ? "Update Time Entry" : "Save Time Entry";
+
+            if (error) {
+                console.error(error);
+                if (isAuthOrRlsError(error)) {
+                    setSyncStatus("PIN Rejected", "error");
+                    feedback.innerHTML = `<div class="alert alert-error">Your Access PIN was not accepted. Please re-enter your PIN.</div>`;
+                    openPinModal(true, "Your Access PIN was not accepted by the database. Please re-enter it.");
+                    return;
+                }
+                setSyncStatus("Save Failed", "error");
+                feedback.innerHTML = `<div class="alert alert-error">Could not save to cloud database. Please check your internet connection and try again.</div>`;
+                return;
+            }
+
+            const kmSuffix = kms > 0 ? `, ${kms} km` : "";
+            if (editingId) {
+                cancelLogEdit(false);
+                feedback.innerHTML = `<div class="alert alert-success">Entry updated in cloud! (${minsToHours(eMins - sMins)} hrs${kmSuffix})</div>`;
+            } else {
+                document.getElementById("log-kms").value = "";
+                document.getElementById("log-notes").value = "";
+                feedback.innerHTML = `<div class="alert alert-success">Saved to cloud! (${minsToHours(eMins - sMins)} hrs${kmSuffix})</div>`;
+            }
+            await refreshFromCloud();
+        }
+
+        async function deleteLog(id) {
+            if (!db) {
+                openPinModal(false);
+                return;
+            }
+            if (!confirm("Delete this time entry?")) return;
+            setSyncStatus("Deleting...", "syncing");
+            const { error } = await db.from("time_logs").delete().eq("id", id);
+            if (error) {
+                if (isAuthOrRlsError(error)) {
+                    setSyncStatus("PIN Rejected", "error");
+                    openPinModal(true, "Your Access PIN was not accepted by the database. Please re-enter it.");
+                    return;
+                }
+                setSyncStatus("Delete Failed", "error");
+                alert("Could not delete entry.");
+                return;
+            }
+            if (document.getElementById("edit-log-id").value === id) {
+                cancelLogEdit();
+            }
+            await refreshFromCloud();
+        }
+
+        // --- PENALTY & KM CALCULATION ENGINE ---
+        function resolveRuleCandidate(rule, baseRate) {
+            const norm = normalizePenaltyRule(rule);
+            if (!Number.isFinite(norm.value) || norm.value <= 0) return null;
+            if (norm.type === "rate") {
+                return {
+                    key: `rate:${norm.value.toFixed(2)}`,
+                    label: `$${norm.value.toFixed(2)}/hr`,
+                    hourlyRate: norm.value
+                };
+            }
+            const multClean = Number(norm.value.toFixed(2));
+            return {
+                key: `mult:${multClean.toFixed(2)}`,
+                label: `${multClean}x`,
+                hourlyRate: baseRate * norm.value
+            };
+        }
+
+        function calculateShiftBreakdown(log, client) {
+            const sMins = timeToMins(log.start);
+            const eMins = timeToMins(log.end);
+            const dayOfWeek = getDayOfWeekFromISO(log.date);
+            const baseRate = Number(client.baseRate) || 0;
+
+            // Matching Day-of-Week rule (highest effective $/hr if legacy duplicates exist)
+            let dayMatch = null;
+            for (const r of (client.dayRules || [])) {
+                if (Number(r.day) !== dayOfWeek) continue;
+                const cand = resolveRuleCandidate(r, baseRate);
+                if (cand && (!dayMatch || cand.hourlyRate > dayMatch.hourlyRate)) {
+                    dayMatch = cand;
+                }
+            }
+
+            const timeBrackets = (client.timeRules || [])
+                .filter(r => r.start && r.end)
+                .map(r => ({
+                    start: timeToMins(r.start),
+                    end: timeToMins(r.end),
+                    candidate: resolveRuleCandidate(r, baseRate)
+                }))
+                .filter(b => b.end > b.start && b.candidate);
+
+            const baseCandidate = {
+                key: "mult:1.00",
+                label: "1x",
+                hourlyRate: baseRate
+            };
+
+            const buckets = {};
+            for (let m = sMins; m < eMins; m++) {
+                let timeMatch = null;
+                for (const b of timeBrackets) {
+                    if (m >= b.start && m < b.end) {
+                        if (!timeMatch || b.candidate.hourlyRate > timeMatch.hourlyRate) {
+                            timeMatch = b.candidate;
+                        }
+                    }
+                }
+
+                let chosen;
+                if (dayMatch && timeMatch) {
+                    chosen = dayMatch.hourlyRate >= timeMatch.hourlyRate ? dayMatch : timeMatch;
+                } else if (dayMatch) {
+                    chosen = dayMatch;
+                } else if (timeMatch) {
+                    chosen = timeMatch;
+                } else {
+                    chosen = baseCandidate;
+                }
+
+                if (!buckets[chosen.key]) {
+                    buckets[chosen.key] = { mins: 0, label: chosen.label, hourlyRate: chosen.hourlyRate };
+                }
+                buckets[chosen.key].mins += 1;
+            }
+
+            const rawHours = (eMins - sMins) / 60;
+            let timeAmount = 0;
+            const parts = [];
+
+            Object.values(buckets)
+                .sort((a, b) => a.hourlyRate - b.hourlyRate || a.label.localeCompare(b.label))
+                .forEach(bucket => {
+                    const hrs = bucket.mins / 60;
+                    timeAmount += hrs * bucket.hourlyRate;
+                    parts.push(`${hrs.toFixed(2)}h @ ${bucket.label}`);
+                });
+
+            const kms = Math.max(0, Math.round(Number(log.kms) || 0));
+            const kmRate = Number(client.kmRate) || 0;
+            const kmAmount = kms * kmRate;
+            const totalAmount = timeAmount + kmAmount;
+
+            return {
+                rawHours,
+                billableHours: rawHours,
+                timeAmount,
+                kms,
+                kmRate,
+                kmAmount,
+                totalAmount,
+                summary: parts.join(", ")
+            };
+        }
+
+        // --- REPORT & INVOICE GENERATION ---
+        function csvEscape(value, guardFormula = false) {
+            let str = String(value ?? "");
+            if (guardFormula && /^[=+\-@]/.test(str)) {
+                str = "'" + str;
+            }
+            if (/[",\r\n]/.test(str)) {
+                return `"${str.replace(/"/g, '""')}"`;
+            }
+            return str;
+        }
+
+        function exportReportCsv() {
+            if (!lastReportData) return;
+            const { client, fromDate, toDate, rows, grandHours, grandTimeTotal, grandKms, grandKmTotal, grandTotal } = lastReportData;
+            const lines = [
+                ["Date", "Start Time", "Finish Time", "Notes", "Rate Breakdown", "Billable Hours", "KMs", "Amount ($)"]
+                    .map(v => csvEscape(v)).join(",")
+            ];
+
+            rows.forEach(r => {
+                lines.push([
+                    csvEscape(r.dateDisplay),
+                    csvEscape(r.start),
+                    csvEscape(r.end),
+                    csvEscape(r.notes, true),
+                    csvEscape(r.breakdown),
+                    csvEscape(r.hours.toFixed(2)),
+                    csvEscape(r.kms),
+                    csvEscape(r.amount.toFixed(2))
+                ].join(","));
+            });
+
+            if (grandKms > 0) {
+                lines.push([
+                    csvEscape("Time Subtotal"),
+                    "",
+                    "",
+                    "",
+                    "",
+                    csvEscape(grandHours.toFixed(2)),
+                    "",
+                    csvEscape(grandTimeTotal.toFixed(2))
+                ].join(","));
+                lines.push([
+                    csvEscape(client.kmRate > 0 ? `Travel / KMs Subtotal ($${client.kmRate.toFixed(2)}/km)` : "Travel / KMs Subtotal (no rate set)"),
+                    "",
+                    "",
+                    "",
+                    "",
+                    "",
+                    csvEscape(grandKms),
+                    csvEscape(grandKmTotal.toFixed(2))
+                ].join(","));
+                lines.push([
+                    csvEscape("Grand Total"),
+                    "",
+                    "",
+                    "",
+                    "",
+                    csvEscape(grandHours.toFixed(2)),
+                    csvEscape(grandKms),
+                    csvEscape(grandTotal.toFixed(2))
+                ].join(","));
+            } else {
+                lines.push([
+                    csvEscape("Total"),
+                    "",
+                    "",
+                    "",
+                    "",
+                    csvEscape(grandHours.toFixed(2)),
+                    csvEscape(0),
+                    csvEscape(grandTotal.toFixed(2))
+                ].join(","));
+            }
+
+            const slug = client.name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "client";
+            const fileName = `invoice-${slug}-${fromDate || "start"}-to-${toDate || getMelbourneTodayISO()}.csv`;
+            const blob = new Blob(["\uFEFF" + lines.join("\r\n")], { type: "text/csv;charset=utf-8;" });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement("a");
+            a.href = url;
+            a.download = fileName;
+            a.click();
+            setTimeout(() => URL.revokeObjectURL(url), 1000);
+        }
+
+        function generateReport() {
+            const clientId = document.getElementById("rep-client").value;
+            const fromDate = document.getElementById("rep-start").value;
+            const toDate = document.getElementById("rep-end").value;
+            const out = document.getElementById("report-output");
+
+            const client = state.clients.find(c => c.id === clientId);
+            if (!client) { alert("Please select a client."); return; }
+
+            const matchingLogs = state.logs
+                .filter(l => l.clientId === clientId && (!fromDate || l.date >= fromDate) && (!toDate || l.date <= toDate))
+                .sort((a, b) => a.date.localeCompare(b.date) || a.start.localeCompare(b.start));
+
+            if (matchingLogs.length === 0) {
+                lastReportData = null;
+                out.style.display = "block";
+                out.innerHTML = `<p>No time entries found for <strong>${escapeHtml(client.name)}</strong> in this date range.</p>`;
+                return;
+            }
+
+            let grandHours = 0;
+            let grandTimeTotal = 0;
+            let grandKms = 0;
+            let grandKmTotal = 0;
+            let grandTotal = 0;
+            const rowsHtml = [];
+            const reportRows = [];
+
+            matchingLogs.forEach(log => {
+                const calc = calculateShiftBreakdown(log, client);
+                grandHours += calc.billableHours;
+                grandTimeTotal += calc.timeAmount;
+                grandKms += calc.kms;
+                grandKmTotal += calc.kmAmount;
+                grandTotal += calc.totalAmount;
+
+                reportRows.push({
+                    dateDisplay: formatDateDisplay(log.date),
+                    start: log.start,
+                    end: log.end,
+                    notes: log.notes || "",
+                    breakdown: calc.summary,
+                    hours: calc.billableHours,
+                    kms: calc.kms,
+                    amount: calc.totalAmount
+                });
+
+                rowsHtml.push(`
+        <tr>
+          <td>${escapeHtml(formatDateDisplay(log.date))}</td>
+          <td>${escapeHtml(log.start)} – ${escapeHtml(log.end)}</td>
+          <td>${log.notes ? escapeHtml(log.notes) : "-"}</td>
+          <td>${escapeHtml(calc.summary)}</td>
+          <td class="text-right">${calc.billableHours.toFixed(2)}</td>
+          <td class="text-right">${calc.kms > 0 ? `${calc.kms} km` : "-"}</td>
+          <td class="text-right">$${calc.totalAmount.toFixed(2)}</td>
+        </tr>
+      `);
+            });
+
+            lastReportData = {
+                client,
+                fromDate,
+                toDate,
+                rows: reportRows,
+                grandHours,
+                grandTimeTotal,
+                grandKms,
+                grandKmTotal,
+                grandTotal
+            };
+
+            const tfootHtml = grandKms > 0
+                ? `
+            <tr class="tfoot-subtotal">
+              <th colspan="4" class="text-right">Time Subtotal</th>
+              <th class="text-right">${grandHours.toFixed(2)} hrs</th>
+              <th class="text-right">-</th>
+              <th class="text-right">$${grandTimeTotal.toFixed(2)}</th>
+            </tr>
+            <tr class="tfoot-subtotal">
+              <th colspan="4" class="text-right">Travel / KMs Subtotal (${client.kmRate > 0 ? `$${client.kmRate.toFixed(2)}/km` : "no KM rate set"})</th>
+              <th class="text-right">-</th>
+              <th class="text-right">${grandKms} km</th>
+              <th class="text-right">$${grandKmTotal.toFixed(2)}</th>
+            </tr>
+            <tr>
+              <th colspan="4" class="text-right">Grand Total</th>
+              <th class="text-right">${grandHours.toFixed(2)} hrs</th>
+              <th class="text-right">${grandKms} km</th>
+              <th class="text-right">$${grandTotal.toFixed(2)}</th>
+            </tr>`
+                : `
+            <tr>
+              <th colspan="4" class="text-right">Total</th>
+              <th class="text-right">${grandHours.toFixed(2)} hrs</th>
+              <th class="text-right">-</th>
+              <th class="text-right">$${grandTotal.toFixed(2)}</th>
+            </tr>`;
+
+            out.style.display = "block";
+            out.innerHTML = `
+      <div style="display:flex; justify-content:space-between; align-items:flex-start; flex-wrap:wrap; gap:10px;">
+        <div>
+          <h2 style="margin:0;">Work Summary / Invoice</h2>
+          <p style="margin:4px 0; color:var(--muted);">Client: <strong>${escapeHtml(client.name)}</strong> | Base Rate: $${client.baseRate.toFixed(2)}/hr${client.kmRate > 0 ? ` | KM Rate: $${client.kmRate.toFixed(2)}/km` : ""}</p>
+          <p style="margin:4px 0; color:var(--muted);">Period: ${escapeHtml(fromDate ? formatDateDisplay(fromDate) : "Start")} to ${escapeHtml(toDate ? formatDateDisplay(toDate) : "Present")}</p>
+        </div>
+        <div class="report-actions no-print">
+          <button class="btn btn-secondary btn-sm" onclick="exportReportCsv()">Download CSV</button>
+          <button class="btn btn-primary" style="width:auto; margin-top:0;" onclick="window.print()">Print / Save as PDF</button>
+        </div>
+      </div>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Date</th>
+              <th>Time</th>
+              <th>Notes</th>
+              <th>Rate Breakdown</th>
+              <th class="text-right">Hours</th>
+              <th class="text-right">KMs</th>
+              <th class="text-right">Amount</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${rowsHtml.join("")}
+          </tbody>
+          <tfoot>
+            ${tfootHtml}
+          </tfoot>
+        </table>
+      </div>
+    `;
+        }
+
+        // --- BACKUP ---
+        function exportBackup() {
+            const blob = new Blob([JSON.stringify(state, null, 2)], { type: "application/json" });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement("a");
+            a.href = url;
+            a.download = `time-tracker-backup-${getMelbourneTodayISO()}.json`;
+            a.click();
+            setTimeout(() => URL.revokeObjectURL(url), 1000);
+        }
+
+        // --- RENDER UI ---
+        function renderLogClientDropdown(forcedClientId = null) {
+            const activeClients = state.clients.filter(c => c.active);
+            const logSelect = document.getElementById("log-client");
+            const desiredVal = forcedClientId !== null ? forcedClientId : (editingLogClientId || logSelect.value);
+
+            const options = activeClients.map(c => ({
+                id: c.id,
+                label: `${c.name} ($${c.baseRate}/hr)`
+            }));
+
+            if (editingLogClientId && !activeClients.some(c => c.id === editingLogClientId)) {
+                const inactiveClient = state.clients.find(c => c.id === editingLogClientId);
+                if (inactiveClient) {
+                    options.unshift({
+                        id: inactiveClient.id,
+                        label: `${inactiveClient.name} ($${inactiveClient.baseRate}/hr — Inactive)`
+                    });
+                }
+            }
+
+            logSelect.innerHTML = options.length
+                ? options.map(o => `<option value="${escapeHtml(o.id)}">${escapeHtml(o.label)}</option>`).join("")
+                : `<option value="">-- No Active Clients (Add one in Clients tab) --</option>`;
+
+            if (options.some(o => o.id === desiredVal)) {
+                logSelect.value = desiredVal;
+            }
+            updateLogKmHint();
+        }
+
+        function toggleShowAllLogs() {
+            showAllTimelineLogs = !showAllTimelineLogs;
+            renderTimeline();
+        }
+
+        function clearTimelineFilters() {
+            document.getElementById("timeline-filter-client").value = "";
+            document.getElementById("timeline-filter-date").value = "";
+            renderTimeline();
+        }
+
+        function renderTimeline() {
+            const filterClient = document.getElementById("timeline-filter-client").value;
+            const filterDate = document.getElementById("timeline-filter-date").value;
+            const hasFilters = Boolean(filterClient || filterDate);
+            const editingId = document.getElementById("edit-log-id").value;
+
+            document.getElementById("btn-clear-timeline-filters").style.display = hasFilters ? "inline-block" : "none";
+
+            const sorted = [...state.logs]
+                .filter(l => (!filterClient || l.clientId === filterClient) && (!filterDate || l.date === filterDate))
+                .sort((a, b) => b.date.localeCompare(a.date) || b.start.localeCompare(a.start));
+
+            const visible = (hasFilters || showAllTimelineLogs) ? sorted : sorted.slice(0, DEFAULT_TIMELINE_LIMIT);
+
+            const countEl = document.getElementById("timeline-count");
+            if (sorted.length === 0) {
+                countEl.textContent = hasFilters ? "0 matching" : "";
+            } else if (visible.length < sorted.length) {
+                countEl.textContent = `Showing ${visible.length} of ${sorted.length}`;
+            } else {
+                countEl.textContent = `${sorted.length} ${sorted.length === 1 ? "entry" : "entries"}`;
+            }
+
+            const toggleWrap = document.getElementById("timeline-toggle-wrap");
+            const toggleBtn = document.getElementById("btn-toggle-all-logs");
+            if (!hasFilters && sorted.length > DEFAULT_TIMELINE_LIMIT) {
+                toggleWrap.style.display = "block";
+                toggleBtn.textContent = showAllTimelineLogs
+                    ? `Show Latest ${DEFAULT_TIMELINE_LIMIT} Only`
+                    : `Show All Entries (${sorted.length})`;
+            } else {
+                toggleWrap.style.display = "none";
+            }
+
+            const rList = document.getElementById("recent-logs-list");
+            rList.innerHTML = visible.length ? visible.map(l => {
+                const c = state.clients.find(x => x.id === l.clientId);
+                const calc = c ? calculateShiftBreakdown(l, c) : { billableHours: 0, kms: Number(l.kms) || 0, kmAmount: 0, totalAmount: 0 };
+                const safeId = escapeHtml(l.id);
+                const isEditing = editingId === l.id;
+                const kmText = calc.kms > 0
+                    ? ` • ${calc.kms} km${calc.kmAmount > 0 ? ` ($${calc.kmAmount.toFixed(2)})` : ""}`
+                    : "";
+                return `
+        <div class="item-row ${isEditing ? "editing-active" : ""}">
+          <div>
+            <strong>${escapeHtml(c ? c.name : "Unknown Client")}</strong> — ${escapeHtml(formatDateDisplay(l.date))} (${escapeHtml(l.start)}–${escapeHtml(l.end)})
+            <div style="color:var(--muted); font-size:0.88rem;">
+              ${calc.billableHours.toFixed(2)} hrs ($${calc.totalAmount.toFixed(2)})${kmText}${l.notes ? ` • ${escapeHtml(l.notes)}` : ""}
+            </div>
+          </div>
+          <div class="item-actions">
+            <button class="btn btn-secondary btn-sm" onclick="editTimeLog('${safeId}')">Edit</button>
+            <button class="btn btn-danger" onclick="deleteLog('${safeId}')">Delete</button>
+          </div>
+        </div>
+      `;
+            }).join("") : `<p style="color:var(--muted);">${hasFilters ? "No work entries match the current filter." : "No work hours logged yet."}</p>`;
+        }
+
+        function renderAll() {
+            renderLogClientDropdown();
+
+            const repSelect = document.getElementById("rep-client");
+            const prevRepVal = repSelect.value;
+            repSelect.innerHTML = state.clients.map(c => `<option value="${escapeHtml(c.id)}">${escapeHtml(c.name)}${c.active ? "" : " (Inactive)"}</option>`).join("");
+            if (state.clients.some(c => c.id === prevRepVal)) repSelect.value = prevRepVal;
+
+            const tfSelect = document.getElementById("timeline-filter-client");
+            const prevTfVal = tfSelect.value;
+            tfSelect.innerHTML = `<option value="">All Clients</option>`
+                + state.clients.map(c => `<option value="${escapeHtml(c.id)}">${escapeHtml(c.name)}${c.active ? "" : " (Inactive)"}</option>`).join("");
+            if (state.clients.some(c => c.id === prevTfVal)) tfSelect.value = prevTfVal;
+
+            const cList = document.getElementById("clients-list");
+            cList.innerHTML = state.clients.length ? state.clients.map(c => {
+                const safeId = escapeHtml(c.id);
+                return `
+      <div class="item-row">
+        <div>
+          <strong>${escapeHtml(c.name)}</strong>
+          <span class="badge ${c.active ? "badge-active" : "badge-inactive"}">${c.active ? "Active" : "Inactive"}</span>
+          <div style="color:var(--muted); font-size:0.88rem; margin-top:4px;">
+            Base: $${c.baseRate.toFixed(2)}/hr${c.kmRate > 0 ? ` | KM: $${c.kmRate.toFixed(2)}/km` : ""} | Normal: ${escapeHtml(c.normalStart)}–${escapeHtml(c.normalEnd)}
+          </div>
+        </div>
+        <div class="item-actions">
+          <button class="btn btn-secondary btn-sm" onclick="editClient('${safeId}')">Edit</button>
+          <button class="btn btn-secondary btn-sm" onclick="toggleClientStatus('${safeId}')">${c.active ? "Set Inactive" : "Activate"}</button>
+        </div>
+      </div>
+    `;
+            }).join("") : `<p style="color:var(--muted);">No clients added yet.</p>`;
+
+            renderTimeline();
+        }
+
+        // --- BOOTSTRAP ---
+        const today = getMelbourneTodayISO();
+        document.getElementById("log-date").value = today;
+        document.getElementById("rep-end").value = today;
+        const firstOfMonth = today.slice(0, 8) + "01";
+        document.getElementById("rep-start").value = firstOfMonth;
+
+        const savedPin = getSavedPin();
+        if (savedPin && initSupabase(savedPin)) {
+            loadLocalCache();
+            renderAll();
+            refreshFromCloud();
+        } else {
+            renderAll();
+            setSyncStatus("PIN Required", "syncing");
+            openPinModal(false);
+        }
+    </script>
+</body>
+
+</html>
