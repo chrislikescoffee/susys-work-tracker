@@ -12,7 +12,7 @@
     <link rel="manifest" href="manifest.json" />
     <link rel="icon" type="image/svg+xml" href="icons/favicon.svg" />
     <link rel="apple-touch-icon" sizes="180x180" href="icons/icon-180.png" />
-    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4"></script>
     <style>
         :root {
             --primary: #2563eb;
@@ -797,6 +797,62 @@
             flex: 1;
         }
 
+        .mfa-qr-wrap {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 10px;
+            background: #f8fafc;
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 14px;
+            margin: 10px 0 12px;
+        }
+
+        .mfa-qr-wrap img {
+            width: 180px;
+            height: 180px;
+            border-radius: 8px;
+            background: #fff;
+            padding: 6px;
+            border: 1px solid var(--border);
+        }
+
+        .mfa-secret-box {
+            width: 100%;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            background: #fff;
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            padding: 8px 10px;
+            font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+            font-size: 0.82rem;
+            word-break: break-all;
+        }
+
+        .mfa-secret-box span {
+            flex: 1;
+        }
+
+        .otp-input {
+            text-align: center;
+            letter-spacing: 0.35em;
+            font-size: 1.35rem;
+            font-weight: 700;
+        }
+
+        .account-info-box {
+            background: #f8fafc;
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            padding: 12px;
+            margin: 10px 0 14px;
+            font-size: 0.9rem;
+            line-height: 1.55;
+        }
+
         @media (max-width: 600px) {
 
             .row-2,
@@ -815,6 +871,11 @@
 
         @media print {
 
+            @page {
+                size: auto;
+                margin: 0;
+            }
+
             header,
             nav,
             .no-print {
@@ -823,7 +884,7 @@
 
             body {
                 background: #fff;
-                padding: 0;
+                padding: 16mm 14mm;
             }
 
             main {
@@ -854,8 +915,8 @@
                 <span id="sync-status" class="sync-badge syncing">Connecting...</span>
                 <button class="btn btn-secondary btn-sm" onclick="refreshFromCloud()"
                     title="Sync latest data">Refresh</button>
-                <button class="btn btn-secondary btn-sm" onclick="openPinModal(true)"
-                    title="Manage workspace access PIN">PIN</button>
+                <button class="btn btn-secondary btn-sm" onclick="openAccountModal()"
+                    title="View account and sign out">Account</button>
             </div>
         </div>
         <nav>
@@ -1168,28 +1229,114 @@
         </section>
     </main>
 
-    <!-- WORKSPACE ACCESS PIN OVERLAY -->
-    <div id="pin-overlay" class="pin-overlay no-print" role="dialog" aria-modal="true" aria-labelledby="pin-modal-title">
+    <!-- SIGN IN, 2FA & ACCOUNT OVERLAY -->
+    <div id="auth-overlay" class="pin-overlay no-print" role="dialog" aria-modal="true" aria-labelledby="auth-modal-title">
         <div class="pin-card">
-            <h2 id="pin-modal-title">Enter Access PIN</h2>
-            <p id="pin-modal-desc">Enter your workspace PIN to connect to your cloud data. This device will remember it automatically.</p>
-            <div id="pin-feedback"></div>
-            <form id="pin-form" onsubmit="submitWorkspacePin(event)">
-                <label for="pin-input">Access PIN</label>
+            <h2 id="auth-modal-title">Sign In</h2>
+            <p id="auth-modal-desc">Sign in to access your synced work hours and invoices. You will stay signed in on this device for 28 days.</p>
+            <div id="auth-feedback"></div>
+
+            <!-- STEP 1: EMAIL & PASSWORD -->
+            <form id="auth-login-form" onsubmit="submitEmailLogin(event)">
+                <label for="auth-email">Email</label>
+                <input type="email" id="auth-email" autocomplete="username" autocapitalize="off" spellcheck="false"
+                    placeholder="you@example.com" required />
+
+                <label for="auth-password">Password</label>
                 <div class="pin-input-wrap">
-                    <input type="password" id="pin-input" autocomplete="off" autocapitalize="off" spellcheck="false"
-                        placeholder="Enter workspace PIN" />
-                    <button type="button" id="btn-toggle-pin" class="btn btn-secondary btn-sm"
-                        onclick="togglePinVisibility()">Show</button>
+                    <input type="password" id="auth-password" autocomplete="current-password"
+                        placeholder="Enter password" required />
+                    <button type="button" id="btn-toggle-password" class="btn btn-secondary btn-sm"
+                        onclick="togglePasswordVisibility()">Show</button>
                 </div>
+
                 <div class="pin-actions">
-                    <button type="submit" id="btn-unlock-pin" class="btn btn-primary">Unlock &amp; Connect</button>
-                    <div id="pin-manage-actions" class="pin-secondary-row" style="display:none;">
-                        <button type="button" class="btn btn-secondary btn-sm" onclick="closePinModal()">Cancel</button>
-                        <button type="button" class="btn btn-danger btn-sm" onclick="forgetWorkspacePin()">Forget PIN</button>
-                    </div>
+                    <button type="submit" id="btn-login-submit" class="btn btn-primary">Continue</button>
+                    <button type="button" class="btn btn-secondary btn-sm" onclick="openForgotPasswordView()">Forgot password?</button>
                 </div>
             </form>
+
+            <!-- FORGOT PASSWORD REQUEST -->
+            <form id="auth-forgot-form" style="display:none;" onsubmit="submitForgotPassword(event)">
+                <label for="auth-forgot-email">Email Address</label>
+                <input type="email" id="auth-forgot-email" autocomplete="email" autocapitalize="off" spellcheck="false"
+                    placeholder="you@example.com" required />
+                <div class="pin-actions">
+                    <button type="submit" id="btn-forgot-submit" class="btn btn-primary">Send Reset Link</button>
+                    <button type="button" class="btn btn-secondary btn-sm" onclick="showAuthView('login')">Back to Sign In</button>
+                </div>
+            </form>
+
+            <!-- SET NEW PASSWORD (AFTER RECOVERY LINK) -->
+            <form id="auth-reset-pw-form" style="display:none;" onsubmit="submitResetPassword(event)">
+                <label for="auth-reset-pw">New Password (at least 10 characters)</label>
+                <input type="password" id="auth-reset-pw" autocomplete="new-password" minlength="10"
+                    placeholder="Enter new password" required />
+                <label for="auth-reset-pw-confirm">Confirm New Password</label>
+                <input type="password" id="auth-reset-pw-confirm" autocomplete="new-password" minlength="10"
+                    placeholder="Re-enter new password" required />
+                <div class="pin-actions">
+                    <button type="submit" id="btn-reset-pw-submit" class="btn btn-primary">Save New Password</button>
+                </div>
+            </form>
+
+            <!-- STEP 2A: FIRST-TIME 2FA ENROLLMENT -->
+            <form id="auth-mfa-enroll-form" style="display:none;" onsubmit="submitMfaEnrollment(event)">
+                <div class="mfa-qr-wrap">
+                    <img id="mfa-qr-img" src="" alt="2FA Setup QR Code" />
+                    <div class="mfa-secret-box">
+                        <span id="mfa-secret-text"></span>
+                        <button type="button" id="btn-copy-mfa-secret" class="btn btn-secondary btn-sm"
+                            onclick="copyMfaSecret()">Copy</button>
+                    </div>
+                </div>
+                <label for="mfa-enroll-code">Enter 6-Digit Code from Authenticator</label>
+                <input type="text" id="mfa-enroll-code" class="otp-input" inputmode="numeric" pattern="[0-9]{6}"
+                    maxlength="6" autocomplete="one-time-code" placeholder="000000" />
+                <div class="pin-actions">
+                    <button type="submit" id="btn-mfa-enroll-submit" class="btn btn-primary">Activate 2FA &amp; Open</button>
+                    <button type="button" class="btn btn-secondary btn-sm" onclick="signOutUser(false)">Use Different Account</button>
+                </div>
+            </form>
+
+            <!-- STEP 2B: VERIFY 6-DIGIT 2FA CODE -->
+            <form id="auth-mfa-verify-form" style="display:none;" onsubmit="submitMfaVerify(event)">
+                <label for="mfa-verify-code">6-Digit Authenticator Code</label>
+                <input type="text" id="mfa-verify-code" class="otp-input" inputmode="numeric" pattern="[0-9]{6}"
+                    maxlength="6" autocomplete="one-time-code" placeholder="000000" />
+                <div class="pin-actions">
+                    <button type="submit" id="btn-mfa-verify-submit" class="btn btn-primary">Verify &amp; Open</button>
+                    <button type="button" class="btn btn-secondary btn-sm" onclick="signOutUser(false)">Sign Out</button>
+                </div>
+            </form>
+
+            <!-- ACCOUNT MANAGEMENT VIEW -->
+            <div id="auth-account-view" style="display:none;">
+                <div id="auth-account-info" class="account-info-box"></div>
+                <div id="change-pw-toggle-wrap" style="margin-bottom:10px;">
+                    <button type="button" id="btn-show-change-pw" class="btn btn-secondary btn-sm" style="width:100%;"
+                        onclick="toggleChangePasswordForm(true)">Change Password</button>
+                </div>
+                <form id="auth-change-pw-form" style="display:none; border-top:1px solid var(--border); padding-top:8px; margin-bottom:12px;"
+                    onsubmit="submitChangePassword(event)">
+                    <label for="auth-new-pw">New Password (at least 10 characters)</label>
+                    <input type="password" id="auth-new-pw" autocomplete="new-password" minlength="10"
+                        placeholder="Enter new password" required />
+                    <label for="auth-new-pw-confirm">Confirm New Password</label>
+                    <input type="password" id="auth-new-pw-confirm" autocomplete="new-password" minlength="10"
+                        placeholder="Re-enter new password" required />
+                    <div class="pin-secondary-row" style="margin-top:10px;">
+                        <button type="submit" id="btn-change-pw-submit" class="btn btn-primary btn-sm" style="margin-top:0;">Save Password</button>
+                        <button type="button" class="btn btn-secondary btn-sm" onclick="toggleChangePasswordForm(false)">Cancel</button>
+                    </div>
+                </form>
+                <div class="pin-actions">
+                    <div class="pin-secondary-row">
+                        <button type="button" class="btn btn-secondary btn-sm" onclick="closeAuthModal()">Close</button>
+                        <button type="button" class="btn btn-danger btn-sm" onclick="signOutUser(true)">Sign Out</button>
+                    </div>
+                </div>
+            </div>
         </div>
     </div>
 
@@ -1203,7 +1350,8 @@
         };
 
         const CACHE_KEY = "work_tracker_cache_v3";
-        const PIN_KEY = "work_tracker_workspace_pin_v1";
+        const MFA_VERIFIED_AT_KEY = "work_tracker_mfa_verified_at_v1";
+        const SESSION_MAX_AGE_DAYS = 28;
         const APP_TIMEZONE = "Australia/Melbourne";
         const DEFAULT_TIMELINE_LIMIT = 15;
         const DEFAULT_DUE_DAYS = 14;
@@ -1221,6 +1369,11 @@
         };
         let state = { clients: [], logs: [], invoices: [], settings: { ...DEFAULT_SETTINGS } };
         let db = null;
+        let currentUser = null;
+        let isAal2Verified = false;
+        let pendingPasswordRecovery = false;
+        let activeMfaFactorId = null;
+        let activeMfaSecret = "";
         let showAllTimelineLogs = false;
         let showInactiveClients = false;
         let editingLogClientId = null;
@@ -1240,16 +1393,48 @@
                 .replace(/'/g, "&#39;");
         }
 
-        function getSavedPin() {
-            try { return (localStorage.getItem(PIN_KEY) || "").trim(); } catch (e) { return ""; }
+        function roundCents(value) {
+            return Math.round((Number(value) + Number.EPSILON) * 100) / 100;
         }
 
-        function savePin(pin) {
-            try { localStorage.setItem(PIN_KEY, pin); } catch (e) { }
+        function validateNewPassword(pw, confirmPw) {
+            const p = String(pw || "");
+            if (p.length < 10) {
+                return { ok: false, message: "Password must be at least 10 characters long." };
+            }
+            if (p !== String(confirmPw || "")) {
+                return { ok: false, message: "Passwords do not match. Please check and try again." };
+            }
+            return { ok: true };
         }
 
-        function clearSavedPin() {
-            try { localStorage.removeItem(PIN_KEY); } catch (e) { }
+        function getMfaVerifiedAt() {
+            try {
+                const raw = localStorage.getItem(MFA_VERIFIED_AT_KEY);
+                const parsed = raw ? Number(raw) : 0;
+                return Number.isFinite(parsed) && parsed > 0 ? parsed : 0;
+            } catch (e) {
+                return 0;
+            }
+        }
+
+        function setMfaVerifiedNow() {
+            try { localStorage.setItem(MFA_VERIFIED_AT_KEY, String(Date.now())); } catch (e) { }
+        }
+
+        function clearMfaVerifiedAt() {
+            try { localStorage.removeItem(MFA_VERIFIED_AT_KEY); } catch (e) { }
+        }
+
+        function isSessionExpiredByAge(lastVerifiedAtMs, nowMs = Date.now(), maxDays = SESSION_MAX_AGE_DAYS) {
+            if (!lastVerifiedAtMs || !Number.isFinite(lastVerifiedAtMs)) return true;
+            return (nowMs - lastVerifiedAtMs) > (maxDays * 24 * 60 * 60 * 1000);
+        }
+
+        function getDaysUntilReauth(lastVerifiedAtMs, nowMs = Date.now(), maxDays = SESSION_MAX_AGE_DAYS) {
+            if (!lastVerifiedAtMs || !Number.isFinite(lastVerifiedAtMs)) return 0;
+            const remainingMs = (lastVerifiedAtMs + maxDays * 24 * 60 * 60 * 1000) - nowMs;
+            return Math.max(0, Math.ceil(remainingMs / (24 * 60 * 60 * 1000)));
         }
 
         function clearLocalCache() {
@@ -1263,7 +1448,8 @@
                 || error.status === 401
                 || error.status === 403
                 || msg.includes("row-level security")
-                || msg.includes("permission denied");
+                || msg.includes("permission denied")
+                || msg.includes("jwt");
         }
 
         function isSchemaError(error) {
@@ -1278,138 +1464,513 @@
                 || msg.includes("does not exist");
         }
 
-        function createSupabaseClientForPin(pin) {
+        function initSupabase() {
             const cleanUrl = (SUPABASE_CONFIG.url || "").trim().replace(/\/rest\/v1\/?$/i, "").replace(/\/+$/, "");
             const key = (SUPABASE_CONFIG.anonKey || "").trim();
 
             if (!cleanUrl.startsWith("http") || !key || key.startsWith("PASTE_")) {
                 setSyncStatus("Setup Required", "error");
-                return null;
+                return false;
             }
             if (key.startsWith("sb_secret_")) {
                 console.error("Refusing to initialize Supabase with a secret key in browser code. Use the publishable/anon key instead.");
                 setSyncStatus("Invalid Key (Use Publishable)", "error");
-                return null;
+                return false;
             }
-            if (!pin) {
-                setSyncStatus("PIN Required", "syncing");
-                return null;
-            }
-            return window.supabase.createClient(cleanUrl, key, {
-                global: {
-                    headers: { "x-workspace-key": pin }
-                }
-            });
-        }
-
-        // Initialize Supabase Client with custom workspace header
-        function initSupabase(pin) {
-            const client = createSupabaseClientForPin((pin || "").trim());
-            if (!client) return false;
-            db = client;
+            db = window.supabase.createClient(cleanUrl, key);
             return true;
         }
 
-        function openPinModal(allowManage = false, message = "") {
-            const overlay = document.getElementById("pin-overlay");
-            const input = document.getElementById("pin-input");
-            const feedback = document.getElementById("pin-feedback");
-            const manageRow = document.getElementById("pin-manage-actions");
-            const title = document.getElementById("pin-modal-title");
-            const desc = document.getElementById("pin-modal-desc");
+        function showAuthView(mode, message = "", messageType = "error") {
+            const overlay = document.getElementById("auth-overlay");
+            const title = document.getElementById("auth-modal-title");
+            const desc = document.getElementById("auth-modal-desc");
+            const feedback = document.getElementById("auth-feedback");
 
-            title.textContent = allowManage ? "Change Access PIN" : "Enter Access PIN";
-            desc.textContent = allowManage
-                ? "Enter a new workspace PIN or forget the saved PIN on this device."
-                : "Enter your workspace PIN to connect to your cloud data. This device will remember it automatically.";
+            document.getElementById("auth-login-form").style.display = mode === "login" ? "block" : "none";
+            document.getElementById("auth-forgot-form").style.display = mode === "forgot-password" ? "block" : "none";
+            document.getElementById("auth-reset-pw-form").style.display = mode === "reset-password" ? "block" : "none";
+            document.getElementById("auth-mfa-enroll-form").style.display = mode === "mfa-enroll" ? "block" : "none";
+            document.getElementById("auth-mfa-verify-form").style.display = mode === "mfa-verify" ? "block" : "none";
+            document.getElementById("auth-account-view").style.display = mode === "account" ? "block" : "none";
 
-            input.value = "";
-            input.type = "password";
-            document.getElementById("btn-toggle-pin").textContent = "Show";
-            feedback.innerHTML = message ? `<div class="alert alert-error">${escapeHtml(message)}</div>` : "";
-            manageRow.style.display = allowManage && getSavedPin() ? "flex" : "none";
+            const alertClass = messageType === "success" ? "success" : (messageType === "warning" ? "warning" : "error");
+            feedback.innerHTML = message
+                ? `<div class="alert alert-${alertClass}">${escapeHtml(message)}</div>`
+                : "";
+
+            if (mode === "login") {
+                title.textContent = "Sign In";
+                desc.textContent = "Sign in with your email and password. This device will stay signed in for 28 days.";
+                document.getElementById("auth-password").value = "";
+                document.getElementById("auth-password").type = "password";
+                document.getElementById("btn-toggle-password").textContent = "Show";
+                setTimeout(() => document.getElementById("auth-email").focus(), 50);
+            } else if (mode === "forgot-password") {
+                title.textContent = "Reset Password";
+                desc.textContent = "Enter your account email and we will send you a password reset link.";
+                setTimeout(() => document.getElementById("auth-forgot-email").focus(), 50);
+            } else if (mode === "reset-password") {
+                title.textContent = "Choose a New Password";
+                desc.textContent = "Enter a strong new password (at least 10 characters) for your account.";
+                document.getElementById("auth-reset-pw").value = "";
+                document.getElementById("auth-reset-pw-confirm").value = "";
+                setTimeout(() => document.getElementById("auth-reset-pw").focus(), 50);
+            } else if (mode === "mfa-enroll") {
+                title.textContent = "Set Up 2-Factor Authentication";
+                desc.textContent = "Scan this QR code (or copy the key) in iPhone Passwords, Apple Authenticator, or Google Authenticator, then enter the 6-digit code below.";
+                document.getElementById("mfa-enroll-code").value = "";
+                setTimeout(() => document.getElementById("mfa-enroll-code").focus(), 50);
+            } else if (mode === "mfa-verify") {
+                title.textContent = "Enter 2FA Code";
+                desc.textContent = pendingPasswordRecovery
+                    ? "Enter your 6-digit Authenticator code to verify your identity before setting a new password."
+                    : "Open your Authenticator app (or iPhone Passwords) and enter the 6-digit code for Work Tracker.";
+                document.getElementById("mfa-verify-code").value = "";
+                setTimeout(() => document.getElementById("mfa-verify-code").focus(), 50);
+            } else if (mode === "account") {
+                title.textContent = "Account & Security";
+                desc.textContent = "Your data is protected by Password + 2-Factor Authentication.";
+                const daysLeft = getDaysUntilReauth(getMfaVerifiedAt());
+                const email = currentUser && currentUser.email ? currentUser.email : "Signed in";
+                document.getElementById("auth-account-info").innerHTML = `
+                    <div><strong>Signed in as:</strong> ${escapeHtml(email)}</div>
+                    <div><strong>2-Factor Auth:</strong> Active (Authenticator)</div>
+                    <div><strong>Next 28-day security check:</strong> in ${daysLeft} ${daysLeft === 1 ? "day" : "days"}</div>
+                `;
+                toggleChangePasswordForm(false);
+            }
 
             overlay.classList.add("open");
-            setTimeout(() => input.focus(), 50);
         }
 
-        function closePinModal() {
-            if (!getSavedPin() || !db) return;
-            document.getElementById("pin-overlay").classList.remove("open");
+        function openForgotPasswordView() {
+            const currentEmail = document.getElementById("auth-email").value.trim();
+            document.getElementById("auth-forgot-email").value = currentEmail;
+            showAuthView("forgot-password");
         }
 
-        function togglePinVisibility() {
-            const input = document.getElementById("pin-input");
-            const btn = document.getElementById("btn-toggle-pin");
+        function toggleChangePasswordForm(open) {
+            document.getElementById("auth-change-pw-form").style.display = open ? "block" : "none";
+            document.getElementById("change-pw-toggle-wrap").style.display = open ? "none" : "block";
+            document.getElementById("auth-new-pw").value = "";
+            document.getElementById("auth-new-pw-confirm").value = "";
+            if (open) {
+                document.getElementById("auth-feedback").innerHTML = "";
+                setTimeout(() => document.getElementById("auth-new-pw").focus(), 50);
+            }
+        }
+
+        async function submitForgotPassword(event) {
+            event.preventDefault();
+            if (!db) return;
+            const email = document.getElementById("auth-forgot-email").value.trim();
+            const feedback = document.getElementById("auth-feedback");
+            const btn = document.getElementById("btn-forgot-submit");
+
+            feedback.innerHTML = "";
+            if (!email) {
+                feedback.innerHTML = `<div class="alert alert-error">Please enter your email address.</div>`;
+                return;
+            }
+
+            btn.disabled = true;
+            btn.textContent = "Sending...";
+
+            const redirectTo = window.location.origin + window.location.pathname;
+            const { error } = await db.auth.resetPasswordForEmail(email, { redirectTo });
+
+            btn.disabled = false;
+            btn.textContent = "Send Reset Link";
+
+            if (error) {
+                console.error(error);
+                const msg = String(error.message || "").toLowerCase();
+                if (msg.includes("rate limit") || error.status === 429) {
+                    feedback.innerHTML = `<div class="alert alert-error">Too many reset emails requested recently. Please wait a little while and try again.</div>`;
+                } else {
+                    feedback.innerHTML = `<div class="alert alert-error">${escapeHtml(error.message || "Could not send reset email. Please try again.")}</div>`;
+                }
+                return;
+            }
+
+            feedback.innerHTML = `<div class="alert alert-success">Password reset email sent! Check your inbox (and spam folder) for the link.</div>`;
+        }
+
+        async function submitChangePassword(event) {
+            event.preventDefault();
+            if (!db || !currentUser) return;
+
+            const newPw = document.getElementById("auth-new-pw").value;
+            const confirmPw = document.getElementById("auth-new-pw-confirm").value;
+            const feedback = document.getElementById("auth-feedback");
+            const btn = document.getElementById("btn-change-pw-submit");
+
+            feedback.innerHTML = "";
+            const check = validateNewPassword(newPw, confirmPw);
+            if (!check.ok) {
+                feedback.innerHTML = `<div class="alert alert-error">${escapeHtml(check.message)}</div>`;
+                return;
+            }
+
+            btn.disabled = true;
+            btn.textContent = "Saving...";
+
+            const { error } = await db.auth.updateUser({ password: newPw });
+
+            btn.disabled = false;
+            btn.textContent = "Save Password";
+
+            if (error) {
+                console.error(error);
+                feedback.innerHTML = `<div class="alert alert-error">${escapeHtml(error.message || "Could not update password. Please try again.")}</div>`;
+                return;
+            }
+
+            toggleChangePasswordForm(false);
+            feedback.innerHTML = `<div class="alert alert-success">Your password has been updated!</div>`;
+        }
+
+        async function submitResetPassword(event) {
+            event.preventDefault();
+            if (!db) return;
+
+            const newPw = document.getElementById("auth-reset-pw").value;
+            const confirmPw = document.getElementById("auth-reset-pw-confirm").value;
+            const feedback = document.getElementById("auth-feedback");
+            const btn = document.getElementById("btn-reset-pw-submit");
+
+            feedback.innerHTML = "";
+            const check = validateNewPassword(newPw, confirmPw);
+            if (!check.ok) {
+                feedback.innerHTML = `<div class="alert alert-error">${escapeHtml(check.message)}</div>`;
+                return;
+            }
+
+            btn.disabled = true;
+            btn.textContent = "Saving...";
+
+            const { error } = await db.auth.updateUser({ password: newPw });
+
+            btn.disabled = false;
+            btn.textContent = "Save New Password";
+
+            if (error) {
+                console.error(error);
+                feedback.innerHTML = `<div class="alert alert-error">${escapeHtml(error.message || "Could not save new password. The reset link may have expired—request a new one.")}</div>`;
+                return;
+            }
+
+            pendingPasswordRecovery = false;
+            try {
+                if (window.location.hash || window.location.search.includes("code=")) {
+                    window.history.replaceState(null, "", window.location.pathname);
+                }
+            } catch (e) { }
+
+            if (isAal2Verified) {
+                setMfaVerifiedNow();
+                document.getElementById("auth-overlay").classList.remove("open");
+                await refreshFromCloud();
+            } else {
+                await evaluateMfaStep();
+            }
+        }
+
+        async function handlePasswordRecoveryFlow(user) {
+            currentUser = user;
+            pendingPasswordRecovery = true;
+            const { data: factorsData } = await db.auth.mfa.listFactors();
+            const verifiedFactor = ((factorsData && factorsData.totp) || []).find(f => f.status === "verified");
+            const { data: aalData } = await db.auth.mfa.getAuthenticatorAssuranceLevel();
+
+            if (verifiedFactor && (!aalData || aalData.currentLevel !== "aal2")) {
+                activeMfaFactorId = verifiedFactor.id;
+                isAal2Verified = false;
+                setSyncStatus("2FA Required", "syncing");
+                showAuthView("mfa-verify");
+                return;
+            }
+
+            if (aalData && aalData.currentLevel === "aal2") {
+                isAal2Verified = true;
+            }
+            showAuthView("reset-password");
+        }
+
+        function closeAuthModal() {
+            if (!currentUser || !isAal2Verified) return;
+            document.getElementById("auth-overlay").classList.remove("open");
+        }
+
+        function openAccountModal() {
+            if (!currentUser || !isAal2Verified) {
+                showAuthView("login");
+                return;
+            }
+            showAuthView("account");
+        }
+
+        function openPinModal(allowManage = false, message = "") {
+            if (allowManage && currentUser && isAal2Verified && !message) {
+                openAccountModal();
+                return;
+            }
+            isAal2Verified = false;
+            showAuthView("login", message || "Please sign in to continue.");
+        }
+
+        function togglePasswordVisibility() {
+            const input = document.getElementById("auth-password");
+            const btn = document.getElementById("btn-toggle-password");
             const show = input.type === "password";
             input.type = show ? "text" : "password";
             btn.textContent = show ? "Hide" : "Show";
             input.focus();
         }
 
-        async function submitWorkspacePin(event) {
+        async function copyMfaSecret() {
+            if (!activeMfaSecret) return;
+            const btn = document.getElementById("btn-copy-mfa-secret");
+            try {
+                await navigator.clipboard.writeText(activeMfaSecret);
+                btn.textContent = "Copied!";
+                setTimeout(() => { btn.textContent = "Copy"; }, 1800);
+            } catch (e) {
+                alert("Setup key: " + activeMfaSecret);
+            }
+        }
+
+        async function submitEmailLogin(event) {
             event.preventDefault();
-            const input = document.getElementById("pin-input");
-            const feedback = document.getElementById("pin-feedback");
-            const btn = document.getElementById("btn-unlock-pin");
-            const enteredPin = input.value.trim();
+            if (!db) return;
+
+            const email = document.getElementById("auth-email").value.trim();
+            const password = document.getElementById("auth-password").value;
+            const feedback = document.getElementById("auth-feedback");
+            const btn = document.getElementById("btn-login-submit");
 
             feedback.innerHTML = "";
-            if (!enteredPin) {
-                feedback.innerHTML = `<div class="alert alert-error">Please enter your Access PIN.</div>`;
-                input.focus();
-                return;
-            }
-
-            const prevDb = db;
-            const nextDb = createSupabaseClientForPin(enteredPin);
-            if (!nextDb) {
-                feedback.innerHTML = `<div class="alert alert-error">App configuration is incomplete. Please contact support.</div>`;
+            if (!email || !password) {
+                feedback.innerHTML = `<div class="alert alert-error">Please enter your email and password.</div>`;
                 return;
             }
 
             btn.disabled = true;
-            btn.textContent = "Connecting...";
-            db = nextDb;
+            btn.textContent = "Signing In...";
 
-            const result = await refreshFromCloud();
+            const { data, error } = await db.auth.signInWithPassword({ email, password });
 
             btn.disabled = false;
-            btn.textContent = "Unlock & Connect";
+            btn.textContent = "Continue";
 
-            if (!result.ok) {
-                db = prevDb;
-                const detail = result.error && result.error.message
-                    ? `<div style="margin-top:6px; font-size:0.8rem; opacity:0.85;">Details: ${escapeHtml(result.error.message)}</div>`
-                    : "";
-                if (isAuthOrRlsError(result.error)) {
-                    feedback.innerHTML = `<div class="alert alert-error">That Access PIN was not accepted. Please try again.${detail}</div>`;
-                } else if (isSchemaError(result.error)) {
-                    feedback.innerHTML = `<div class="alert alert-error">Database update required: the new <strong>invoices</strong> table or columns are not set up in Supabase yet. Please run the latest SQL script in Supabase SQL Editor and try again.${detail}</div>`;
+            if (error) {
+                console.error(error);
+                const msg = String(error.message || "").toLowerCase();
+                if (msg.includes("rate limit") || error.status === 429) {
+                    feedback.innerHTML = `<div class="alert alert-error">Too many sign-in attempts. Please wait a few minutes and try again.</div>`;
+                } else if (msg.includes("invalid login")) {
+                    feedback.innerHTML = `<div class="alert alert-error">Incorrect email or password. Please try again.</div>`;
                 } else {
-                    feedback.innerHTML = `<div class="alert alert-error">Could not reach the cloud database. Please check your internet connection and try again.${detail}</div>`;
+                    feedback.innerHTML = `<div class="alert alert-error">${escapeHtml(error.message || "Could not sign in. Please check your connection and try again.")}</div>`;
                 }
-                input.focus();
                 return;
             }
 
-            savePin(enteredPin);
-            document.getElementById("pin-overlay").classList.remove("open");
+            currentUser = data.user || (data.session && data.session.user) || null;
+            await evaluateMfaStep();
         }
 
-        function forgetWorkspacePin() {
-            if (!confirm("Forget the saved Access PIN on this device? You will need to enter it again to access your data.")) return;
-            clearSavedPin();
+        async function evaluateMfaStep() {
+            if (!db) return;
+            setSyncStatus("Checking 2FA...", "syncing");
+
+            const { data: factorsData, error: factorsErr } = await db.auth.mfa.listFactors();
+            if (factorsErr) {
+                console.error(factorsErr);
+                showAuthView("login", "Could not check 2-factor authentication status. Please try signing in again.");
+                return;
+            }
+
+            const totpFactors = (factorsData && factorsData.totp) ? factorsData.totp : [];
+            const verifiedFactor = totpFactors.find(f => f.status === "verified");
+
+            if (verifiedFactor) {
+                activeMfaFactorId = verifiedFactor.id;
+                activeMfaSecret = "";
+                setSyncStatus("2FA Required", "syncing");
+                showAuthView("mfa-verify");
+                return;
+            }
+
+            // Clean up any abandoned unverified factors before starting fresh enrollment
+            for (const unverified of totpFactors.filter(f => f.status !== "verified")) {
+                try { await db.auth.mfa.unenroll({ factorId: unverified.id }); } catch (e) { }
+            }
+
+            const { data: enrollData, error: enrollErr } = await db.auth.mfa.enroll({
+                factorType: "totp",
+                friendlyName: "Work Tracker"
+            });
+
+            if (enrollErr || !enrollData || !enrollData.totp) {
+                console.error(enrollErr);
+                showAuthView("login", "Could not start 2FA setup. Please make sure TOTP MFA is enabled in Supabase Authentication settings.");
+                return;
+            }
+
+            activeMfaFactorId = enrollData.id;
+            activeMfaSecret = enrollData.totp.secret || "";
+            document.getElementById("mfa-qr-img").src = enrollData.totp.qr_code;
+            document.getElementById("mfa-secret-text").textContent = activeMfaSecret;
+            setSyncStatus("2FA Setup", "syncing");
+            showAuthView("mfa-enroll");
+        }
+
+        async function verifyActiveMfaCode(code, submitBtnId, defaultBtnText) {
+            const feedback = document.getElementById("auth-feedback");
+            const btn = document.getElementById(submitBtnId);
+            const cleanCode = String(code || "").replace(/\s+/g, "");
+
+            feedback.innerHTML = "";
+            if (!/^\d{6}$/.test(cleanCode)) {
+                feedback.innerHTML = `<div class="alert alert-error">Please enter the 6-digit code from your Authenticator app.</div>`;
+                return;
+            }
+            if (!activeMfaFactorId) {
+                await evaluateMfaStep();
+                return;
+            }
+
+            btn.disabled = true;
+            btn.textContent = "Verifying...";
+
+            const { error } = await db.auth.mfa.challengeAndVerify({
+                factorId: activeMfaFactorId,
+                code: cleanCode
+            });
+
+            btn.disabled = false;
+            btn.textContent = defaultBtnText;
+
+            if (error) {
+                console.error(error);
+                const msg = String(error.message || "").toLowerCase();
+                if (msg.includes("rate limit") || error.status === 429) {
+                    feedback.innerHTML = `<div class="alert alert-error">Too many attempts. Please wait a minute and try a fresh 6-digit code.</div>`;
+                } else {
+                    feedback.innerHTML = `<div class="alert alert-error">That 6-digit code was not accepted. Please check your Authenticator app and try again.</div>`;
+                }
+                return;
+            }
+
+            isAal2Verified = true;
+            setMfaVerifiedNow();
+            if (pendingPasswordRecovery) {
+                showAuthView("reset-password");
+                return;
+            }
+            document.getElementById("auth-overlay").classList.remove("open");
+            const syncRes = await refreshFromCloud();
+            if (!syncRes.ok) {
+                const detail = syncRes.error && syncRes.error.message
+                    ? ` (${syncRes.error.message})`
+                    : "";
+                showAuthView("login", `Signed in, but could not load data from Supabase${detail}`);
+            }
+        }
+
+        async function submitMfaEnrollment(event) {
+            event.preventDefault();
+            await verifyActiveMfaCode(
+                document.getElementById("mfa-enroll-code").value,
+                "btn-mfa-enroll-submit",
+                "Activate 2FA & Open"
+            );
+        }
+
+        async function submitMfaVerify(event) {
+            event.preventDefault();
+            await verifyActiveMfaCode(
+                document.getElementById("mfa-verify-code").value,
+                "btn-mfa-verify-submit",
+                "Verify & Open"
+            );
+        }
+
+        async function signOutUser(askConfirm = true, reasonMessage = "", reasonType = "warning") {
+            if (askConfirm && !confirm("Sign out on this device? You will need your email, password, and 2FA code to sign back in.")) {
+                return;
+            }
+            if (db) {
+                try { await db.auth.signOut(); } catch (e) { }
+            }
+            clearMfaVerifiedAt();
             clearLocalCache();
-            db = null;
+            currentUser = null;
+            isAal2Verified = false;
+            pendingPasswordRecovery = false;
+            activeMfaFactorId = null;
+            activeMfaSecret = "";
             state = { clients: [], logs: [], invoices: [], settings: { ...DEFAULT_SETTINGS } };
             pendingLogSave = null;
             pendingInvoicePreview = null;
             openInvoiceId = null;
             populateSettingsForm();
             renderAll();
-            setSyncStatus("PIN Required", "syncing");
-            openPinModal(false);
+            setSyncStatus("Signed Out", "syncing");
+            showAuthView("login", reasonMessage, reasonType);
+        }
+
+        async function check28DayExpiry() {
+            if (!currentUser) return false;
+            if (isSessionExpiredByAge(getMfaVerifiedAt())) {
+                await signOutUser(false, "For your security, please sign in again (28-day security check).", "warning");
+                return true;
+            }
+            return false;
+        }
+
+        async function bootstrapAuth() {
+            if (!initSupabase()) return;
+
+            db.auth.onAuthStateChange((event, session) => {
+                if (event === "PASSWORD_RECOVERY" && session && session.user) {
+                    handlePasswordRecoveryFlow(session.user);
+                }
+            });
+
+            const { data: sessionData, error: sessionErr } = await db.auth.getSession();
+            if (sessionErr || !sessionData || !sessionData.session) {
+                setSyncStatus("Sign In Required", "syncing");
+                showAuthView("login");
+                return;
+            }
+
+            currentUser = sessionData.session.user;
+
+            if (pendingPasswordRecovery || window.location.hash.includes("type=recovery")) {
+                await handlePasswordRecoveryFlow(currentUser);
+                return;
+            }
+
+            if (isSessionExpiredByAge(getMfaVerifiedAt())) {
+                await signOutUser(false, "For your security, please sign in again (28-day security check).", "warning");
+                return;
+            }
+
+            const { data: aalData, error: aalErr } = await db.auth.mfa.getAuthenticatorAssuranceLevel();
+            if (aalErr || !aalData || aalData.currentLevel !== "aal2") {
+                isAal2Verified = false;
+                await evaluateMfaStep();
+                return;
+            }
+
+            isAal2Verified = true;
+            loadLocalCache();
+            populateSettingsForm();
+            renderAll();
+            await refreshFromCloud();
         }
 
         function setSyncStatus(text, type) {
@@ -1439,8 +2000,11 @@
 
         // Fetch latest data from Supabase
         async function refreshFromCloud() {
-            if (!db) {
-                openPinModal(false);
+            if (!db || !currentUser || !isAal2Verified) {
+                showAuthView("login");
+                return { ok: false };
+            }
+            if (await check28DayExpiry()) {
                 return { ok: false };
             }
             setSyncStatus("Syncing...", "syncing");
@@ -1457,7 +2021,7 @@
                 if (err) {
                     console.error(err);
                     setSyncStatus(
-                        isAuthOrRlsError(err) ? "PIN Rejected" : (isSchemaError(err) ? "DB Update Needed" : "Offline / Sync Error"),
+                        isAuthOrRlsError(err) ? "Session Expired" : (isSchemaError(err) ? "DB Update Needed" : "Offline / Sync Error"),
                         "error"
                     );
                     return { ok: false, error: err };
@@ -1467,7 +2031,7 @@
                     if (isSchemaError(settingsRes.error)) {
                         settingsTableMissing = true;
                     } else if (isAuthOrRlsError(settingsRes.error)) {
-                        setSyncStatus("PIN Rejected", "error");
+                        setSyncStatus("Session Expired", "error");
                         return { ok: false, error: settingsRes.error };
                     } else {
                         console.warn("Settings fetch warning:", settingsRes.error);
@@ -1895,8 +2459,8 @@
             if (error) {
                 console.error(error);
                 if (isAuthOrRlsError(error)) {
-                    setSyncStatus("PIN Rejected", "error");
-                    openPinModal(true, "Your Access PIN was not accepted by the database. Please re-enter it.");
+                    setSyncStatus("Session Expired", "error");
+                    openPinModal(true, "Your session expired or needs 2FA verification. Please sign in again.");
                     return;
                 }
                 if (isSchemaError(error)) {
@@ -2091,8 +2655,8 @@
             if (error) {
                 console.error(error);
                 if (isAuthOrRlsError(error)) {
-                    setSyncStatus("PIN Rejected", "error");
-                    openPinModal(true, "Your Access PIN was not accepted by the database. Please re-enter it.");
+                    setSyncStatus("Session Expired", "error");
+                    openPinModal(true, "Your session expired or needs 2FA verification. Please sign in again.");
                     return;
                 }
                 setSyncStatus("Save Failed", "error");
@@ -2146,8 +2710,8 @@
             const { error } = await db.from("clients").update({ active: !c.active }).eq("id", id);
             if (error) {
                 if (isAuthOrRlsError(error)) {
-                    setSyncStatus("PIN Rejected", "error");
-                    openPinModal(true, "Your Access PIN was not accepted by the database. Please re-enter it.");
+                    setSyncStatus("Session Expired", "error");
+                    openPinModal(true, "Your session expired or needs 2FA verification. Please sign in again.");
                     return;
                 }
                 setSyncStatus("Update Failed", "error");
@@ -2288,9 +2852,9 @@
             if (error) {
                 console.error(error);
                 if (isAuthOrRlsError(error)) {
-                    setSyncStatus("PIN Rejected", "error");
-                    feedback.innerHTML = `<div class="alert alert-error">Your Access PIN was not accepted. Please re-enter your PIN.</div>`;
-                    openPinModal(true, "Your Access PIN was not accepted by the database. Please re-enter it.");
+                    setSyncStatus("Session Expired", "error");
+                    feedback.innerHTML = `<div class="alert alert-error">Your session expired. Please sign in again.</div>`;
+                    openPinModal(true, "Your session expired or needs 2FA verification. Please sign in again.");
                     return false;
                 }
                 setSyncStatus("Save Failed", "error");
@@ -2421,8 +2985,8 @@
             const { error } = await db.from("time_logs").delete().eq("id", id);
             if (error) {
                 if (isAuthOrRlsError(error)) {
-                    setSyncStatus("PIN Rejected", "error");
-                    openPinModal(true, "Your Access PIN was not accepted by the database. Please re-enter it.");
+                    setSyncStatus("Session Expired", "error");
+                    openPinModal(true, "Your session expired or needs 2FA verification. Please sign in again.");
                     return;
                 }
                 setSyncStatus("Delete Failed", "error");
@@ -2514,21 +3078,22 @@
             }
 
             const rawHours = (eMins - sMins) / 60;
-            let timeAmount = 0;
+            let rawTimeAmount = 0;
             const parts = [];
 
             Object.values(buckets)
                 .sort((a, b) => a.hourlyRate - b.hourlyRate || a.label.localeCompare(b.label))
                 .forEach(bucket => {
                     const hrs = bucket.mins / 60;
-                    timeAmount += hrs * bucket.hourlyRate;
+                    rawTimeAmount += hrs * bucket.hourlyRate;
                     parts.push(`${hrs.toFixed(2)}h @ ${bucket.label}`);
                 });
 
+            const timeAmount = roundCents(rawTimeAmount);
             const kms = Math.max(0, Math.round(Number(log.kms) || 0));
             const kmRate = Number(client.kmRate) || 0;
-            const kmAmount = kms * kmRate;
-            const totalAmount = timeAmount + kmAmount;
+            const kmAmount = roundCents(kms * kmRate);
+            const totalAmount = roundCents(timeAmount + kmAmount);
 
             return {
                 rawHours,
@@ -2747,10 +3312,10 @@
             unbilledLogs.forEach(log => {
                 const calc = calculateShiftBreakdown(log, client);
                 grandHours += calc.billableHours;
-                grandTimeTotal += calc.timeAmount;
+                grandTimeTotal = roundCents(grandTimeTotal + calc.timeAmount);
                 grandKms += calc.kms;
-                grandKmTotal += calc.kmAmount;
-                grandTotal += calc.totalAmount;
+                grandKmTotal = roundCents(grandKmTotal + calc.kmAmount);
+                grandTotal = roundCents(grandTotal + calc.totalAmount);
                 rows.push({
                     logId: log.id,
                     date: log.date,
@@ -2871,10 +3436,10 @@
             validLogs.forEach(log => {
                 const calc = calculateShiftBreakdown(log, freshClient);
                 grandHours += calc.billableHours;
-                grandTimeTotal += calc.timeAmount;
+                grandTimeTotal = roundCents(grandTimeTotal + calc.timeAmount);
                 grandKms += calc.kms;
-                grandKmTotal += calc.kmAmount;
-                grandTotal += calc.totalAmount;
+                grandKmTotal = roundCents(grandKmTotal + calc.kmAmount);
+                grandTotal = roundCents(grandTotal + calc.totalAmount);
                 rows.push({
                     logId: log.id,
                     date: log.date,
@@ -2936,8 +3501,8 @@
                 console.error(insertRes.error);
                 if (btn) { btn.disabled = false; btn.textContent = `Create & Save Invoice #${invoiceNumber}`; }
                 if (isAuthOrRlsError(insertRes.error)) {
-                    setSyncStatus("PIN Rejected", "error");
-                    openPinModal(true, "Your Access PIN was not accepted by the database. Please re-enter it.");
+                    setSyncStatus("Session Expired", "error");
+                    openPinModal(true, "Your session expired or needs 2FA verification. Please sign in again.");
                     return;
                 }
                 setSyncStatus("Save Failed", "error");
@@ -3063,8 +3628,8 @@
             if (error) {
                 console.error(error);
                 if (isAuthOrRlsError(error)) {
-                    setSyncStatus("PIN Rejected", "error");
-                    openPinModal(true, "Your Access PIN was not accepted by the database. Please re-enter it.");
+                    setSyncStatus("Session Expired", "error");
+                    openPinModal(true, "Your session expired or needs 2FA verification. Please sign in again.");
                     return;
                 }
                 setSyncStatus("Update Failed", "error");
@@ -3099,8 +3664,8 @@
             if (unmarkByNum.error) {
                 console.error(unmarkByNum.error);
                 if (isAuthOrRlsError(unmarkByNum.error)) {
-                    setSyncStatus("PIN Rejected", "error");
-                    openPinModal(true, "Your Access PIN was not accepted by the database. Please re-enter it.");
+                    setSyncStatus("Session Expired", "error");
+                    openPinModal(true, "Your session expired or needs 2FA verification. Please sign in again.");
                     return;
                 }
                 setSyncStatus("Delete Failed", "error");
@@ -3373,43 +3938,67 @@
             }).join("");
         }
 
-        function renderHoursSummary() {
+        function computeHoursSummaryData(logs, clients, invoices) {
             let unbilledHours = 0, unbilledKms = 0, unbilledAmount = 0, unbilledCount = 0;
-            let billedHours = 0, billedKms = 0, billedAmount = 0, billedCount = 0;
             const unbilledMap = {};
-            const billedMap = {};
 
-            for (const log of state.logs) {
-                const client = state.clients.find(c => c.id === log.clientId);
+            for (const log of (logs || [])) {
+                if (log.invoiced) continue;
+                const client = (clients || []).find(c => c.id === log.clientId);
                 const cName = client ? client.name : "Unknown Client";
                 const calc = client ? calculateShiftBreakdown(log, client) : { billableHours: 0, kms: Number(log.kms) || 0, totalAmount: 0 };
 
-                if (log.invoiced) {
-                    billedHours += calc.billableHours;
-                    billedKms += calc.kms;
-                    billedAmount += calc.totalAmount;
-                    billedCount += 1;
-                    if (!billedMap[log.clientId]) {
-                        billedMap[log.clientId] = { clientId: log.clientId, name: cName, count: 0, hours: 0, kms: 0, amount: 0 };
-                    }
-                    billedMap[log.clientId].count += 1;
-                    billedMap[log.clientId].hours += calc.billableHours;
-                    billedMap[log.clientId].kms += calc.kms;
-                    billedMap[log.clientId].amount += calc.totalAmount;
-                } else {
-                    unbilledHours += calc.billableHours;
-                    unbilledKms += calc.kms;
-                    unbilledAmount += calc.totalAmount;
-                    unbilledCount += 1;
-                    if (!unbilledMap[log.clientId]) {
-                        unbilledMap[log.clientId] = { clientId: log.clientId, name: cName, count: 0, hours: 0, kms: 0, amount: 0 };
-                    }
-                    unbilledMap[log.clientId].count += 1;
-                    unbilledMap[log.clientId].hours += calc.billableHours;
-                    unbilledMap[log.clientId].kms += calc.kms;
-                    unbilledMap[log.clientId].amount += calc.totalAmount;
+                unbilledHours += calc.billableHours;
+                unbilledKms += calc.kms;
+                unbilledAmount = roundCents(unbilledAmount + calc.totalAmount);
+                unbilledCount += 1;
+                if (!unbilledMap[log.clientId]) {
+                    unbilledMap[log.clientId] = { clientId: log.clientId, name: cName, count: 0, hours: 0, kms: 0, amount: 0 };
                 }
+                unbilledMap[log.clientId].count += 1;
+                unbilledMap[log.clientId].hours += calc.billableHours;
+                unbilledMap[log.clientId].kms += calc.kms;
+                unbilledMap[log.clientId].amount = roundCents(unbilledMap[log.clientId].amount + calc.totalAmount);
             }
+
+            // Compute Billed Hours & exact Billed $ from frozen saved invoices so rate changes never alter historical totals
+            let billedHours = 0, billedKms = 0, billedAmount = 0, billedCount = 0;
+            const billedMap = {};
+            for (const inv of (invoices || [])) {
+                const invHours = Number(inv.totalHours) || 0;
+                const invKms = Math.max(0, Math.round(Number(inv.totalKms) || 0));
+                const invAmt = roundCents(Number(inv.totalAmount) || 0);
+                const entryCount = Array.isArray(inv.logIds) && inv.logIds.length > 0 ? inv.logIds.length : 1;
+                const key = inv.clientId || inv.clientName || "unknown";
+                const cName = inv.clientName || ((clients || []).find(c => c.id === inv.clientId) || {}).name || "Unknown Client";
+
+                billedHours += invHours;
+                billedKms += invKms;
+                billedAmount = roundCents(billedAmount + invAmt);
+                billedCount += entryCount;
+
+                if (!billedMap[key]) {
+                    billedMap[key] = { clientId: inv.clientId, name: cName, count: 0, hours: 0, kms: 0, amount: 0 };
+                }
+                billedMap[key].count += entryCount;
+                billedMap[key].hours += invHours;
+                billedMap[key].kms += invKms;
+                billedMap[key].amount = roundCents(billedMap[key].amount + invAmt);
+            }
+
+            return {
+                unbilledHours, unbilledKms, unbilledAmount, unbilledCount,
+                unbilledClients: Object.values(unbilledMap).sort((a, b) => b.amount - a.amount || a.name.localeCompare(b.name)),
+                billedHours, billedKms, billedAmount, billedCount,
+                billedClients: Object.values(billedMap).sort((a, b) => b.amount - a.amount || a.name.localeCompare(b.name))
+            };
+        }
+
+        function renderHoursSummary() {
+            const {
+                unbilledHours, unbilledKms, unbilledAmount, unbilledCount, unbilledClients,
+                billedHours, billedKms, billedAmount, billedCount, billedClients
+            } = computeHoursSummaryData(state.logs, state.clients, state.invoices);
 
             document.getElementById("hours-summary-cards").innerHTML = `
                 <div class="stat-card stat-unbilled">
@@ -3424,7 +4013,6 @@
                 </div>
             `;
 
-            const unbilledClients = Object.values(unbilledMap).sort((a, b) => b.amount - a.amount || a.name.localeCompare(b.name));
             document.getElementById("unbilled-by-client").innerHTML = unbilledClients.length ? `
                 <div class="table-wrap">
                     <table>
@@ -3464,7 +4052,6 @@
                 </div>
             ` : `<p style="color:var(--muted);">All logged hours have been invoiced.</p>`;
 
-            const billedClients = Object.values(billedMap).sort((a, b) => b.amount - a.amount || a.name.localeCompare(b.name));
             document.getElementById("billed-by-client").innerHTML = billedClients.length ? `
                 <div class="table-wrap">
                     <table>
@@ -3579,18 +4166,9 @@
         const firstOfMonth = today.slice(0, 8) + "01";
         document.getElementById("rep-start").value = firstOfMonth;
 
-        const savedPin = getSavedPin();
-        if (savedPin && initSupabase(savedPin)) {
-            loadLocalCache();
-            populateSettingsForm();
-            renderAll();
-            refreshFromCloud();
-        } else {
-            populateSettingsForm();
-            renderAll();
-            setSyncStatus("PIN Required", "syncing");
-            openPinModal(false);
-        }
+        populateSettingsForm();
+        renderAll();
+        bootstrapAuth();
     </script>
 </body>
 

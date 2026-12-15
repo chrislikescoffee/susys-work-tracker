@@ -1,0 +1,165 @@
+name: Backup Supabase to Isolated Branch
+
+on:
+  schedule:
+    # Twice weekly: Sunday & Wednesday at 12:00 UTC (10pm AEST / 11pm AEDT Melbourne)
+    # Keeps Supabase Free-tier active and maintains rolling off-site backups.
+    - cron: "0 12 * * 0,3"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Switch to isolated backups branch
+        run: |
+          if git ls-remote --exit-code --heads origin backups >/dev/null 2>&1; then
+            git fetch origin backups
+            git checkout -B backups origin/backups
+          else
+            git checkout --orphan backups
+            git rm -rf . >/dev/null 2>&1 || true
+          fi
+
+      - name: Export Supabase tables to JSON and CSV
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+        run: |
+          node - <<'EOF'
+          const fs = require('fs');
+          const path = require('path');
+
+          const baseUrl = (process.env.SUPABASE_URL || '').trim().replace(/\/+$/, '');
+          const serviceKey = (process.env.SUPABASE_SERVICE_ROLE_KEY || '').trim();
+          if (!baseUrl || !serviceKey) {
+            console.error('Missing SUPABASE_URL or SUPABASE_SERVICE_ROLE_KEY repository secrets.');
+            process.exit(1);
+          }
+
+          function getMelbourneDateISO() {
+            const parts = new Intl.DateTimeFormat('en-AU', {
+              timeZone: 'Australia/Melbourne',
+              year: 'numeric',
+              month: '2-digit',
+              day: '2-digit'
+            }).formatToParts(new Date());
+            const map = {};
+            parts.forEach(p => { map[p.type] = p.value; });
+            return `${map.year}-${map.month}-${map.day}`;
+          }
+
+          async function fetchAllRows(table) {
+            const rows = [];
+            const pageSize = 1000;
+            let offset = 0;
+            while (true) {
+              const res = await fetch(`${baseUrl}/rest/v1/${table}?select=*`, {
+                headers: {
+                  apikey: serviceKey,
+                  Authorization: `Bearer ${serviceKey}`,
+                  Range: `${offset}-${offset + pageSize - 1}`,
+                  'Range-Unit': 'items'
+                }
+              });
+              if (!res.ok) {
+                const body = await res.text();
+                if (table === 'workspace_settings' && (res.status === 404 || body.includes('PGRST205'))) {
+                  console.warn('workspace_settings table not created yet; skipping.');
+                  return [];
+                }
+                throw new Error(`Failed fetching ${table} (${res.status}): ${body}`);
+              }
+              const batch = await res.json();
+              rows.push(...batch);
+              if (batch.length < pageSize) break;
+              offset += pageSize;
+            }
+            return rows;
+          }
+
+          function csvEscape(v) {
+            const str = (v !== null && typeof v === 'object') ? JSON.stringify(v) : String(v ?? '');
+            return /[",\r\n]/.test(str) ? `"${str.replace(/"/g, '""')}"` : str;
+          }
+
+          function toCsv(rows) {
+            if (!rows.length) return '';
+            const headers = Array.from(new Set(rows.flatMap(r => Object.keys(r))));
+            const lines = [headers.map(csvEscape).join(',')];
+            for (const row of rows) {
+              lines.push(headers.map(h => csvEscape(row[h])).join(','));
+            }
+            return '\uFEFF' + lines.join('\r\n') + '\r\n';
+          }
+
+          (async () => {
+            const [clients, time_logs, invoices, workspace_settings] = await Promise.all([
+              fetchAllRows('clients'),
+              fetchAllRows('time_logs'),
+              fetchAllRows('invoices'),
+              fetchAllRows('workspace_settings')
+            ]);
+
+            const dateStr = getMelbourneDateISO();
+            const snapshotsRoot = path.join(process.cwd(), 'snapshots');
+            const outDir = path.join(snapshotsRoot, dateStr);
+            fs.mkdirSync(outDir, { recursive: true });
+
+            const payload = {
+              exported_at_utc: new Date().toISOString(),
+              exported_date_melbourne: dateStr,
+              counts: {
+                clients: clients.length,
+                time_logs: time_logs.length,
+                invoices: invoices.length,
+                workspace_settings: workspace_settings.length
+              },
+              clients,
+              time_logs,
+              invoices,
+              workspace_settings
+            };
+
+            fs.writeFileSync(path.join(outDir, 'backup.json'), JSON.stringify(payload, null, 2));
+            fs.writeFileSync(path.join(outDir, 'clients.csv'), toCsv(clients));
+            fs.writeFileSync(path.join(outDir, 'time_logs.csv'), toCsv(time_logs));
+            fs.writeFileSync(path.join(outDir, 'invoices.csv'), toCsv(invoices));
+
+            // Retain latest 24 snapshots (~3 months at twice per week)
+            const MAX_SNAPSHOTS = 24;
+            const dirs = fs.readdirSync(snapshotsRoot)
+              .filter(name => /^\d{4}-\d{2}-\d{2}$/.test(name))
+              .sort();
+            while (dirs.length > MAX_SNAPSHOTS) {
+              const oldest = dirs.shift();
+              fs.rmSync(path.join(snapshotsRoot, oldest), { recursive: true, force: true });
+              console.log('Pruned old snapshot:', oldest);
+            }
+
+            console.log(`Saved snapshot ${dateStr}:`, payload.counts);
+          })().catch(err => {
+            console.error(err);
+            process.exit(1);
+          });
+          EOF
+
+      - name: Commit and push backup snapshot
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add snapshots
+          if git diff --cached --quiet; then
+            echo "No backup changes to commit."
+          else
+            git commit -m "Automated Supabase backup ($(date -u +'%Y-%m-%d'))"
+            git push origin backups
+          fi
