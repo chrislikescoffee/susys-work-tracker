@@ -1,0 +1,49 @@
+{
+  "exported_at_utc": "2026-12-20T21:58:11.887Z",
+  "exported_date_melbourne": "2026-12-21",
+  "counts": {
+    "clients": 1,
+    "time_logs": 1,
+    "invoices": 0,
+    "workspace_settings": 0
+  },
+  "clients": [
+    {
+      "id": "c_1797018650678",
+      "name": "Emma Gee",
+      "active": true,
+      "base_rate": 56,
+      "min_hours": 2,
+      "min_type": "engagement",
+      "normal_start": "08:15",
+      "normal_end": "10:15",
+      "day_rules": [
+        {
+          "day": 6,
+          "type": "mult",
+          "value": 1.5
+        }
+      ],
+      "time_rules": [],
+      "created_at": "2026-12-11T19:50:51.426341+00:00",
+      "km_rate": 0,
+      "due_days": 14
+    }
+  ],
+  "time_logs": [
+    {
+      "id": "l_1797228880769",
+      "client_id": "c_1797018650678",
+      "work_date": "2026-12-14",
+      "start_time": "09:00",
+      "end_time": "17:00",
+      "notes": "",
+      "created_at": "2026-12-14T06:14:40.873427+00:00",
+      "kms": 0,
+      "invoiced": false,
+      "invoice_number": null
+    }
+  ],
+  "invoices": [],
+  "workspace_settings": []
+}
