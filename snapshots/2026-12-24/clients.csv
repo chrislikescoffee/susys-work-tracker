@@ -1,0 +1,2 @@
+﻿id,name,active,base_rate,min_hours,min_type,normal_start,normal_end,day_rules,time_rules,created_at,km_rate,due_days
+c_1797018650678,Emma Gee,true,56,2,engagement,08:15,10:15,"[{""day"":6,""type"":""mult"",""value"":1.5}]",[],2026-12-11T19:50:51.426341+00:00,0,14
